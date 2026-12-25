@@ -41,11 +41,32 @@ impl Fichier {
         }
         Ok(tout)
     }
+
+    /// Le fichier .8x* qui contient cette variable, relisible par [`Self::lire`] et TI Connect CE.
+    pub fn ecrire(&self) -> Vec<u8> {
+        let taille = (self.contenu.len() as u16).to_le_bytes();
+        let mut c = vec![13, 0, taille[0], taille[1], self.genre];
+        c.extend(self.nom.iter().copied().chain(std::iter::repeat(0)).take(8));
+        c.extend([self.version, if self.archive { 0x80 } else { 0 }, taille[0], taille[1]]);
+        c.extend(&self.contenu);
+        let mut d = b"**TI83F*\x1a\x0a\0".to_vec();
+        d.resize(53, 0);
+        d.extend((c.len() as u16).to_le_bytes());
+        d.extend(&c);
+        d.extend(c.iter().fold(0u16, |s, &o| s.wrapping_add(o as u16)).to_le_bytes());
+        d
+    }
 }
 
 #[cfg(test)]
 mod essais {
     use super::*;
+
+    #[test]
+    fn aller_retour() {
+        let f = Fichier { nom: b"ABC".to_vec(), genre: Fichier::APPVAR, version: 11, archive: true, contenu: (0..700).map(|i| i as u8).collect() };
+        assert_eq!(Fichier::lire(&f.ecrire()).unwrap(), [f]);
+    }
 
     fn groupe(noms: &[&[u8]]) -> Vec<u8> {
         let mut c = vec![];
