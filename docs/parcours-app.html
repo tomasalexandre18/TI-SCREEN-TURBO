@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Parcours de l'app TI-SCREEN-TURBO</title>
+<meta name="claude:search" content="Schéma des états de l'application de bureau TI-SCREEN-TURBO : ouverture, calculatrice non branchée, installation, guide, image en direct, pause, câble retiré, fenêtre fermée et tray. Trois graphes, dont le branchement quand la fenêtre est fermée, et deux tableaux de ce qui s'affiche sur la fenêtre, le tray et la calculatrice.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Outfit:wght@600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#eaf3fb);--box:light-dark(#dff1fb,#17314a);--line:light-dark(#4a6078,#9db6cc);--rule:light-dark(#c4d5e2,#2b445c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:#4fb3e8;color:#10223a}
+header h1,section{max-width:1140px;margin:auto;padding:24px 20px}
+h1,h2{font-family:Outfit,system-ui,sans-serif;font-weight:600;line-height:1.05}
+h1{font-size:36px}h2{font-size:26px;margin:0 0 16px}
+.scroll{overflow-x:auto}
+svg{display:block;width:100%;height:auto;color:var(--line)}
+#g1{min-width:800px}#g2{min-width:700px}#g3{min-width:820px}
+svg text{font:14px Inter,system-ui,sans-serif;fill:var(--ink);text-anchor:middle}
+svg .n text{font-weight:600;font-size:15px}
+svg .l{stroke:var(--bg);stroke-width:6px;paint-order:stroke;font-size:13.5px}
+.n rect,.n polygon{fill:var(--box);stroke:var(--line);stroke-width:1.5}
+.n.q polygon{fill:var(--bg)}
+.n.s rect{fill:var(--ink)}.n.s text{fill:var(--bg)}
+.n.live rect{fill:#ff7a1a;stroke:none}.n.live text{fill:#10223a}
+path.e{fill:none;stroke:currentColor;stroke-width:1.8}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:start;padding:10px 12px 10px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+td:first-child{font-weight:600}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{border:0;padding:3px 0 3px 7em}.stack td::before{content:attr(data-l);float:inline-start;margin-inline-start:-7em;font-weight:400}}
+</style></head><body>
+<header><h1>Parcours de l'app</h1></header>
+<section><h2>De l'ouverture à l'image</h2>
+<div class="scroll" tabindex="0"><svg id="g1" viewBox="0 0 1060 700" role="img" aria-label="L'app attend la calculatrice, installe ce qui manque, guide l'utilisateur pour ouvrir TITURBO, puis affiche l'image. Un câble retiré ramène à l'attente."></svg></div></section>
+<section><h2>Fenêtre et tray</h2>
+<div class="scroll" tabindex="0"><svg id="g2" viewBox="0 0 1060 330" role="img" aria-label="Fermer la fenêtre met l'app dans le tray sans couper l'image. Seul Quitter arrête l'app."></svg></div></section>
+<section><h2>Fenêtre fermée, on branche une calculatrice</h2>
+<div class="scroll" tabindex="0"><svg id="g3" viewBox="0 0 1060 930" role="img" aria-label="Brancher ne montre rien si tout est prêt. L'image démarre quand l'utilisateur ouvre TITURBO. Une notification apparaît une seule fois s'il manque quelque chose."></svg></div></section>
+<section><h2>Fenêtre fermée, le reste</h2>
+<table class="stack"><thead><tr><th>Il se passe</th><th>L'app</th><th>On voit</th></tr></thead><tbody id="u"></tbody></table></section>
+<section><h2>Ce qui s'affiche</h2>
+<table class="stack"><thead><tr><th>Situation</th><th>Fenêtre</th><th>Tray</th><th>Calculatrice</th></tr></thead><tbody id="t"></tbody></table></section>
+<script>{
+const box=(x,y,t,c='',w=190,h=52)=>{
+  const L=t.split('|'),s=c==='q'
+    ?`<polygon points="${x-w/2},${y} ${x-w/2+20},${y-h/2} ${x+w/2-20},${y-h/2} ${x+w/2},${y} ${x+w/2-20},${y+h/2} ${x-w/2+20},${y+h/2}"/>`
+    :`<rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" rx="${c==='s'?h/2:8}"/>`;
+  return `<g class="n ${c}">${s}${L.map((l,i)=>`<text x="${x}" y="${y+5+(i-(L.length-1)/2)*19}">${l}</text>`).join('')}</g>`};
+const draw=(id,edges,nodes)=>{
+  const m=`a-${id}`;
+  document.getElementById(id).innerHTML=`<defs><marker id="${m}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>`
+  +edges.map(e=>`<path class="e" d="${e[0]}" marker-end="url(#${m})"/>`).join('')
+  +nodes.map(n=>box(...n)).join('')
+  +edges.filter(e=>e[1]).map(e=>`<text class="l" x="${e[2]}" y="${e[3]}">${e[1]}</text>`).join('')};
+draw('g1',[
+  ['M400 62V112'],
+  ['M510 130H658','non',584,122],
+  ['M660 152H512','on branche',586,171],
+  ['M400 166V222','oui',420,198],
+  ['M400 276V332','non',420,308],
+  ['M290 250H110V620H288','oui',200,242],
+  ['M400 386V442','oui',420,418],
+  ['M510 360H658','non',584,352],
+  ['M760 386V470H517','réussi',640,462],
+  ['M850 350H908','',0,0],
+  ['M910 372H852','',0,0],
+  ['M370 496V563',"l'utilisateur l'ouvre",290,534],
+  ['M430 565V498','quitté sur la calculatrice',522,534],
+  ['M510 586H1035V140H852','câble retiré, à tout moment',850,578],
+  ['M510 634H668','veille ou Pause',590,626],
+  ['M670 656H512','réveil ou Reprendre',590,676]
+],[
+  [400,36,"Ouvrir l'app",'s'],
+  [400,140,'Calculatrice branchée ?','q',220,54],
+  [755,140,'Attendre|le branchement'],
+  [400,250,'TITURBO ouvert ?','q',220,54],
+  [400,360,'Tout est installé ?','q',220,54],
+  [755,360,'Installer|ce qui manque'],
+  [962,360,'Échec|Réessayer','',104],
+  [400,470,'Guide|ouvrir TITURBO','',230],
+  [400,620,'Image en direct','live',220,110],
+  [765,645,'En pause']
+]);
+draw('g2',[
+  ['M235 80H318'],
+  ['M530 66H698','fermer',614,58],
+  ['M700 94H532',"clic sur l'icône",616,114],
+  ['M800 116V218','menu Quitter',858,172],
+  ['M235 200H740V118']
+],[
+  [135,80,"Lancer l'app",'s',200],
+  [135,200,'Démarrage de Windows','s',200],
+  [425,80,"Fenêtre|l'image continue",'live',210,72],
+  [800,80,"Tray|l'image continue",'live',200,72],
+  [800,250,"App arrêtée|l'image s'arrête",'',200,64]
+]);
+draw('g3',[
+  ['M250 62V102'],
+  ['M250 156V202','oui',270,184],
+  ['M250 256V302','oui',270,284],
+  ['M250 356V502','non',270,434],
+  ['M250 556V602','non',270,584],
+  ['M250 656V712','oui',270,690],
+  ['M250 776V842',"l'utilisateur ouvre TITURBO",355,814],
+  ['M370 129H798','non',420,121],
+  ['M370 229H798','non',420,221],
+  ['M370 329H488','oui',420,321],
+  ['M712 329H798','oui',752,321],
+  ['M600 356V429H798','non',620,396],
+  ['M370 529H798','oui',420,521],
+  ['M370 629H488','non',420,621],
+  ['M712 629H798','non',752,621],
+  ['M600 656V729H798','oui',620,696]
+],[
+  [250,36,'Câble branché','s'],
+  [250,129,'Calculatrice CE ?','q',240,54],
+  [250,229,'Pilote présent ?','q',240,54],
+  [250,329,'TITURBO ouvert ?','q',240,54],
+  [250,529,'Occupée ou en examen ?','q',240,54],
+  [250,629,'Tout est installé ?','q',240,54],
+  [250,745,'Prête|rien ne s\'affiche','',240,62],
+  [250,875,'Image en direct|derniers réglages','live',240,66],
+  [910,129,'Rien','',220],
+  [910,229,'Notification unique|Installer le pilote','',220,56],
+  [600,329,'Version compatible ?','q',220,54],
+  [910,329,'Image en direct|derniers réglages','live',220,56],
+  [910,429,'Notification unique|Mettre à jour','',220,56],
+  [910,529,'Rien|nouvel essai plus tard','',220,56],
+  [600,629,'Déjà signalé ?','q',220,54],
+  [910,629,'Notification unique|Installer','',220,56],
+  [910,729,'Rien|point sur l\'icône','',220,56]
+]);
+const U=[
+ ['Clic sur une notification','Ouvre la fenêtre à la bonne étape','Fenêtre'],
+ ['Notification ignorée','Ne la remontre pas pour cette calculatrice',"Point sur l'icône"],
+ ['TITURBO quitté','Attend sa réouverture','Icône prête'],
+ ['Câble retiré','Attend, garde l\'écran virtuel 10 s','Icône grise'],
+ ['Faux contact','Reprend seule','Rien'],
+ ['Câble retiré pendant l\'installation','Arrête, reprend au prochain clic','Notification'],
+ ['Pause, puis rebranchement','Reste en pause','Icône pause'],
+ ['Session verrouillée ou veille','Coupe l\'image, reprend ensuite','Rien'],
+ ['Deuxième calculatrice','Garde la première','Rien'],
+ ['Port pris par un autre logiciel','Réessaie','Rien'],
+ ['App relancée','Ouvre la fenêtre existante','Fenêtre']];
+const R=[
+ ['Pas branchée','Brancher la calculatrice','Icône grise','Rien'],
+ ['À installer','Bouton Installer','Notification unique','Écran normal'],
+ ['Installation','Progression','Continue','Transfert'],
+ ['Échec','Cause, Réessayer','Notification','Écran normal'],
+ ['TITURBO fermé','Touches à presser','Icône prête','Écran normal'],
+ ['En direct','Réglages, Pause','Icône orange','Écran du PC'],
+ ['En pause','Reprendre','Icône pause','Accueil TITURBO'],
+ ['À mettre à jour','Bouton Mettre à jour','Notification unique','TITURBO ancien'],
+ ['Mode examen','Mode examen actif','Icône grise','Écran normal'],
+ ['Câble retiré','Brancher la calculatrice','Icône grise','Déconnecté'],
+ ['App quittée','Fermée','Absente','Accueil TITURBO']];
+const fill=(id,H,R)=>document.getElementById(id).innerHTML=R.map(r=>`<tr>${r.map((c,i)=>`<td data-l="${H[i]}">${c}</td>`).join('')}</tr>`).join('');
+fill('t',['Situation','Fenêtre','Tray','Calculatrice'],R);
+fill('u',['Il se passe',"L'app",'On voit'],U);
+}</script></body></html>

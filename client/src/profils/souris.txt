@@ -1,0 +1,11 @@
+base = bureau
+vitesse = 900
+haut = souris_haut
+bas = souris_bas
+gauche = souris_gauche
+droite = souris_droite
+2nde = clic_gauche
+alpha = clic_droit
+mode = clic_milieu
+plus = molette_haut
+moins = molette_bas

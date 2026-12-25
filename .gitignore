@@ -1,0 +1,7 @@
+target/
+obj/
+__pycache__/
+*.clip
+*.exe
+*.map
+clips/

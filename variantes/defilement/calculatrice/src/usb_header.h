@@ -1,0 +1,130 @@
+#pragma once
+#include <usbdrvce.h>
+
+static usb_device_descriptor_t device_descriptor = {
+    .bLength            = sizeof(usb_device_descriptor_t),
+    .bDescriptorType    = USB_DEVICE_DESCRIPTOR,
+    .bcdUSB             = 0x0200,      // USB 2.0
+    .bDeviceClass       = 0x00,        // défini par interface
+    .bDeviceSubClass    = 0x00,
+    .bDeviceProtocol    = 0x00,
+    .bMaxPacketSize0    = 64,
+    .idVendor           = 0x1337,      // custom vendor ID
+    .idProduct          = 0x0001,      // custom product ID
+    .bcdDevice          = 0x0604,      // version du protocole
+    .iManufacturer      = 1,           // index chaîne #1
+    .iProduct           = 2,           // index chaîne #2
+    .iSerialNumber      = 0,           // pas de numéro de série
+    .bNumConfigurations = 1            // une configuration disponible
+};
+
+/**
+ * Configuration USB avec une interface et deux endpoints :
+ * - Endpoint 3 OUT pour recevoir les données vidéo
+ * - Endpoint 4 IN pour envoyer des données d'info (ack de frame pour le moment)
+ */
+static struct {
+    usb_configuration_descriptor_t config;
+    usb_interface_descriptor_t interface;
+    usb_endpoint_descriptor_t ep_video_out; // receive video data
+    usb_endpoint_descriptor_t ep_info_in; // send info data like frame ack
+} __attribute__((packed)) configuration = {
+    .config = {
+        .bLength = sizeof(usb_configuration_descriptor_t),
+        .bDescriptorType = USB_CONFIGURATION_DESCRIPTOR,
+        .wTotalLength = sizeof(configuration), // total length of configuration + interface + endpoints
+        .bNumInterfaces = 1,
+        .bConfigurationValue = 1,
+        .iConfiguration = 0,
+        .bmAttributes = 0x80,
+        .bMaxPower = 50
+    },
+    .interface = {
+        .bLength = sizeof(usb_interface_descriptor_t),
+        .bDescriptorType = USB_INTERFACE_DESCRIPTOR,
+        .bInterfaceNumber = 0,
+        .bAlternateSetting = 0,
+        .bNumEndpoints = 2,  // VIDEO OUT + INFO IN
+        .bInterfaceClass = 0xFF, // Vendor specific
+        .bInterfaceSubClass = 0,
+        .bInterfaceProtocol = 0,
+        .iInterface = 0
+    },
+    .ep_video_out = {
+        .bLength = sizeof(usb_endpoint_descriptor_t),
+        .bDescriptorType = USB_ENDPOINT_DESCRIPTOR,
+        .bEndpointAddress = 0x01, // OUT endpoint 1 = FIFO 0 : les FIFO 1 et 2 restent libres pour lui servir de blocs
+        .bmAttributes = USB_BULK_TRANSFER,  // isocronous not working with the current usb stack
+        .wMaxPacketSize = 64,
+        .bInterval = 0
+    },
+    .ep_info_in = {
+        .bLength = sizeof(usb_endpoint_descriptor_t),
+        .bDescriptorType = USB_ENDPOINT_DESCRIPTOR,
+        .bEndpointAddress = 0x84, // IN endpoint 4 (bit7=IN)
+        .bmAttributes = USB_BULK_TRANSFER,
+        .wMaxPacketSize = 64,
+        .bInterval = 0
+    }
+};
+
+// Array de configurations
+static const usb_configuration_descriptor_t *const configurations[] = {
+    &configuration.config
+};
+
+// ---- STRINGS ----
+#define get_string_descriptor(var_name, str) \
+struct { \
+uint8_t   bLength; \
+uint8_t   bDescriptorType; \
+uint16_t  bString[sizeof(str)/sizeof(uint16_t)]; \
+} __attribute__((packed)) static var_name = { \
+.bLength = sizeof(var_name), \
+.bDescriptorType = USB_STRING_DESCRIPTOR, \
+.bString = str \
+}
+
+get_string_descriptor(langids,      u"\x09\x04");
+get_string_descriptor(product,      u"TI-SCREEN");
+get_string_descriptor(manufacturer, u"Alexandre TOMAS");
+
+// windows STRING for auto installing driver
+static uint8_t ms_os_string[] = {
+    0x12,              // bLength = 18
+    0x03,              // bDescriptorType = String
+    'M',0, 'S',0, 'F',0, 'T',0, '1',0, '0',0, '0',0,  // "MSFT100" UTF-16
+    0x01,              // bMS_VendorCode — code de ta vendor request
+    0x00               // bPad
+};
+
+static uint8_t ms_compat_id[] = {
+    // Header (8 bytes)
+    0x28, 0x00, 0x00, 0x00,  // dwLength = 40
+    0x00, 0x01,              // bcdVersion = 1.00
+    0x04, 0x00,              // wIndex = Compatible ID
+    0x01,                    // bCount = 1 fonction
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // réservé
+
+    // Function section (24 bytes)
+    0x00,                    // bFirstInterfaceNumber
+    0x01,                    // réservé (doit être 1)
+    'W','I','N','U','S','B',0x00,0x00,  // compatibleID
+    0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,  // subCompatibleID
+    0x00,0x00,0x00,0x00,0x00,0x00   // réservé
+};
+
+
+static const usb_string_descriptor_t *const strings[] = {
+    (const usb_string_descriptor_t *)&manufacturer,
+    (const usb_string_descriptor_t *)&product
+};
+
+// ---- DESCRIPTEURS STANDARDS ----
+static usb_standard_descriptors_t descriptors = {
+    .device = &device_descriptor,
+    .configurations = configurations,
+    .langids = (const usb_string_descriptor_t *)&langids,
+    .numStrings = 2,
+    .strings = strings
+};
