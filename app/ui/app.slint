@@ -102,6 +102,26 @@ component Carte inherits Rectangle {
     }
 }
 
+component Cas inherits Rectangle {
+    in property <string> question;
+    in property <string> reponse;
+    horizontal-stretch: 1;
+    width: 222px;
+    height: 132px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Palette.border;
+    background: Palette.control-background;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 6px;
+        Text { text: question; }
+        Text { text: reponse; font-size: 18px; font-weight: 600; wrap: word-wrap; }
+        Rectangle { vertical-stretch: 1; }
+        HorizontalLayout { alignment: start; @children }
+    }
+}
+
 component Option inherits HorizontalLayout {
     in property <string> nom;
     min-height: 48px;
@@ -200,7 +220,7 @@ export component App inherits Window {
                     horizontal-stretch: 1;
                     Titre {
                         text: vue == Vue.attente ? "Branche la calculatrice"
-                            : vue == Vue.pilote ? "Le pilote TI manque"
+                            : vue == Vue.pilote ? "Pilote TI absent"
                             : vue == Vue.pilote-ecran ? "Le pilote d'écran virtuel manque"
                             : vue == Vue.verification ? "Vérification…"
                             : vue == Vue.installer ? "TITURBO n'est pas installé"
@@ -219,6 +239,16 @@ export component App inherits Window {
                         alignment: start;
                         spacing: 8px;
                         for e in etapes: Touche { texte: e; ecran: e == "→"; }
+                    }
+                    if vue == Vue.pilote: HorizontalLayout {
+                        alignment: start;
+                        spacing: 16px;
+                        Cas { question: "TITURBO déjà installé"; reponse: "Ouvre-le, c'est tout"; }
+                        Cas {
+                            question: "Première fois";
+                            reponse: "Installe TI Connect CE";
+                            Button { text: "Télécharger"; primary: true; clicked => { telecharger(); } }
+                        }
                     }
                     if message != "": Text { text: message; wrap: word-wrap; }
                 }
@@ -267,7 +297,6 @@ export component App inherits Window {
                 if page == Page.accueil && vue == Vue.direct: Button { text: "Arrêter"; clicked => { arreter(); } }
                 if page == Page.accueil && vue == Vue.arretee: Button { text: "Démarrer"; primary: true; clicked => { demarrer(); } }
                 if page == Page.accueil && vue == Vue.installer: Button { text: "Installer"; primary: true; clicked => { installer(); } }
-                if page == Page.accueil && vue == Vue.pilote: Button { text: "Télécharger"; primary: true; clicked => { telecharger(); } }
                 if page == Page.accueil && vue == Vue.pilote-ecran: Button { text: "Autre écran"; clicked => { root.choisie = root.source; root.ouvrir-sources(); root.page = Page.source; } }
                 if page == Page.accueil && vue == Vue.pilote-ecran: Button { text: "Installer"; primary: true; clicked => { installer(); } }
                 if page == Page.accueil && vue == Vue.mettre-a-jour: Button { text: "Mettre à jour"; primary: true; clicked => { installer(); } }

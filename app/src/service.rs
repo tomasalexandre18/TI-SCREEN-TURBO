@@ -271,8 +271,8 @@ impl Service {
                 if self.sans_pilote.get_or_insert_with(Instant::now).elapsed() < Duration::from_secs(4) {
                     return;
                 }
-                self.montrer(Vue::Pilote, "Installe TI Connect CE".into());
-                self.signaler("pilote", "Le pilote de la calculatrice manque");
+                self.montrer(Vue::Pilote, String::new());
+                self.signaler("pilote", "Ouvre TITURBO, ou installe le pilote TI");
                 return;
             }
             Branchement::Prete(c) => c,
