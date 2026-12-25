@@ -222,7 +222,7 @@ export component App inherits Window {
                         text: vue == Vue.attente ? "Branche la calculatrice"
                             : vue == Vue.pilote ? "Pilote TI absent"
                             : vue == Vue.pilote-ecran ? "Le pilote d'écran virtuel manque"
-                            : vue == Vue.verification ? "Vérification…"
+                            : vue == Vue.verification ? (message == "" ? "Vérification…" : "Calculatrice occupée")
                             : vue == Vue.installer ? "TITURBO n'est pas installé"
                             : vue == Vue.mettre-a-jour || vue == Vue.ancienne ? "TITURBO n'est pas à jour"
                             : vue == Vue.remplacer ? "Remplacer le programme A ?"

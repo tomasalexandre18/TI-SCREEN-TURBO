@@ -5,6 +5,8 @@ use std::fmt;
 pub enum Erreur {
     /// debranchee, ou plus la ou elle etait
     Absente,
+    /// un autre programme s'en sert, en general TI Connect CE
+    Prise,
     /// pas de reponse a temps
     Muette,
     /// la calculatrice a dit non, avec ce code
@@ -23,6 +25,7 @@ impl fmt::Display for Erreur {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
             Self::Absente => write!(f, "calculatrice absente"),
+            Self::Prise => write!(f, "calculatrice prise par un autre programme"),
             Self::Muette => write!(f, "la calculatrice ne repond pas"),
             Self::Refus(c) => write!(f, "refus de la calculatrice (code {c:04X})"),
             Self::Pleine(d, l) => write!(f, "memoire pleine : {d} octets a envoyer, {l} libres"),

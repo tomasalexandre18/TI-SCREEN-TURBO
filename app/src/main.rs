@@ -250,7 +250,7 @@ fn apercus(dossier: std::path::PathBuf) -> Result<(), Box<dyn std::error::Error>
     recevoir(&app, Nouvelle::Apercu(Arc::new(Mutex::new(Some(Image::dessiner(|x, y| ti_screen_turbo::couleur((x * 255 / 319) as u8, (y * 255 / 239) as u8, 140)))))));
     let etapes: &[&str] = &["prgm", "A", "entrer", "→", "TITURBO", "entrer"];
     let mut vues: Vec<(&str, Page, Vue, &str)> = vec![("source", Page::Source, Vue::Direct, ""), ("reglages", Page::Reglages, Vue::Direct, "")];
-    for (n, v, m) in [("attente", Vue::Attente, ""), ("pilote", Vue::Pilote, ""), ("pilote-manuel", Vue::Pilote, "Téléchargement impossible"), ("pilote-ecran", Vue::PiloteEcran, ""), ("installation-ecran", Vue::InstallationEcran, ""), ("installer", Vue::Installer, ""), ("remplacer", Vue::Remplacer, "arTIfiCE s'installe sous ce nom"),
+    for (n, v, m) in [("attente", Vue::Attente, ""), ("pilote", Vue::Pilote, ""), ("pilote-manuel", Vue::Pilote, "Téléchargement impossible"), ("pilote-ecran", Vue::PiloteEcran, ""), ("installation-ecran", Vue::InstallationEcran, ""), ("occupee", Vue::Verification, "Ferme TI Connect CE"), ("installer", Vue::Installer, ""), ("remplacer", Vue::Remplacer, "arTIfiCE s'installe sous ce nom"),
         ("installation", Vue::Installation, ""), ("echec", Vue::Echec, "La calculatrice a été débranchée"), ("prete", Vue::Prete, ""), ("direct", Vue::Direct, ""), ("arretee", Vue::Arretee, "")] {
         vues.push((n, Page::Accueil, v, m));
     }

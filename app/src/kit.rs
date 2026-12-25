@@ -146,6 +146,7 @@ pub fn installer(chemin: &str, v: &Verdict, arret: &AtomicBool, mut avance: impl
 fn phrase(e: Erreur) -> String {
     match e {
         Erreur::Absente => "La calculatrice a été débranchée".into(),
+        Erreur::Prise => "Ferme TI Connect CE".into(),
         Erreur::Muette => "La calculatrice ne répond pas".into(),
         Erreur::Pleine(d, l) => format!("Mémoire pleine : il manque {} Ko", (d.saturating_sub(l) + 32).div_ceil(1024)),
         Erreur::Refus(_) => "La calculatrice a refusé".into(),

@@ -120,6 +120,7 @@ fn erreur(e: windows::core::Error) -> Erreur {
     match WIN32_ERROR::from_error(&e) {
         Some(ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND | ERROR_DEVICE_NOT_CONNECTED | ERROR_NO_SUCH_DEVICE | ERROR_BAD_COMMAND
             | ERROR_GEN_FAILURE | ERROR_OPERATION_ABORTED | ERROR_DEVICE_REMOVED) => Erreur::Absente,
+        Some(ERROR_ACCESS_DENIED | ERROR_SHARING_VIOLATION) => Erreur::Prise,
         Some(c) => Erreur::Windows(c.0),
         None => Erreur::Windows(e.code().0 as u32),
     }

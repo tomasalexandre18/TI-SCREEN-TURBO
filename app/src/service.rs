@@ -74,6 +74,8 @@ pub struct Service {
     /// calculatrice en mode normal, deja verifiee
     connue: Option<(String, Verdict)>,
     refus: u32,
+    /// un autre programme tient la calculatrice
+    prise: bool,
     prochain: Instant,
     titurbo_la: bool,
     ancienne: bool,
@@ -85,7 +87,7 @@ pub struct Service {
 impl Service {
     pub fn new(commun: Arc<Commun>, dire: Dire) -> Self {
         let t = Instant::now();
-        Self { commun, dire, montre: None, en_cours: None, ecran: None, pertes: vec![], sans_pilote: None, sans_ti: String::new(), controle: t, connue: None, refus: 0, prochain: t, titurbo_la: false, ancienne: false, arretee: false, verrou: false, erreur: None }
+        Self { commun, dire, montre: None, en_cours: None, ecran: None, pertes: vec![], sans_pilote: None, sans_ti: String::new(), controle: t, connue: None, refus: 0, prise: false, prochain: t, titurbo_la: false, ancienne: false, arretee: false, verrou: false, erreur: None }
     }
 
     /// Jusqu'a [`Commande::Quitter`]. Au retour, l'USB et l'ecran virtuel sont rendus.
@@ -280,7 +282,7 @@ impl Service {
         }
         let chemin = match branchement {
             Branchement::Aucune => {
-                (self.connue, self.refus, self.erreur) = (None, 0, None);
+                (self.connue, self.refus, self.prise, self.erreur) = (None, 0, false, None);
                 self.montrer(Vue::Attente, String::new());
                 return;
             }
@@ -302,11 +304,22 @@ impl Service {
             if Instant::now() < self.prochain {
                 return;
             }
-            self.montrer(Vue::Verification, if self.refus > 1 { "La calculatrice est occupée".into() } else { String::new() });
+            self.montrer(Vue::Verification, if self.prise { "Ferme TI Connect CE".into() } else if self.refus > 1 { "Quitte le programme en cours".into() } else { String::new() });
             match ti_gestion::Calculatrice::ouvrir(&chemin).and_then(|mut ti| kit::verifier(&mut ti)) {
-                Ok(v) => (self.connue, self.refus) = (Some((chemin, v)), 0),
+                Ok(v) => (self.connue, self.refus, self.prise) = (Some((chemin, v)), 0, false),
                 // occupee, en examen, ou a peine branchee : sans insister
-                Err(_) => {
+                Err(e) => {
+                    let prise = e == ti_gestion::Erreur::Prise;
+                    if !(prise && self.prise) {
+                        noter(&format!("verification : {e}"));
+                    }
+                    self.prise = prise;
+                    if self.prise {
+                        self.montrer(Vue::Verification, "Ferme TI Connect CE".into());
+                        self.signaler("ti-connect", "Ferme TI Connect CE");
+                        self.prochain = Instant::now() + Duration::from_secs(1);
+                        return;
+                    }
                     self.refus += 1;
                     self.prochain = Instant::now() + Duration::from_secs(if self.refus > 3 { 15 } else { 2 });
                     return;
