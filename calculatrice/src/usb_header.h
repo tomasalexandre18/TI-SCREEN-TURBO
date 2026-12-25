@@ -11,7 +11,7 @@ static usb_device_descriptor_t device_descriptor = {
     .bMaxPacketSize0    = 64,
     .idVendor           = 0x1337,      // custom vendor ID
     .idProduct          = 0x0001,      // custom product ID
-    .bcdDevice          = 0x0606,      // version du protocole
+    .bcdDevice          = 0x0607,      // a changer avec les reponses « MSFT100 » : Windows les retient par version
     .iManufacturer      = 1,           // index chaîne #1
     .iProduct           = 2,           // index chaîne #2
     .iSerialNumber      = 0,           // pas de numéro de série
@@ -75,46 +75,58 @@ static const usb_configuration_descriptor_t *const configurations[] = {
 };
 
 // ---- STRINGS ----
+// sans le zero final : il compterait comme un caractere
 #define get_string_descriptor(var_name, str) \
 struct { \
 uint8_t   bLength; \
 uint8_t   bDescriptorType; \
-uint16_t  bString[sizeof(str)/sizeof(uint16_t)]; \
+uint16_t  bString[sizeof(str)/sizeof(uint16_t) - 1]; \
 } __attribute__((packed)) static var_name = { \
 .bLength = sizeof(var_name), \
 .bDescriptorType = USB_STRING_DESCRIPTOR, \
 .bString = str \
 }
 
-get_string_descriptor(langids,      u"\x09\x04");
+get_string_descriptor(langids,      u"\u0409");    // anglais : la langue que Windows demande
 get_string_descriptor(product,      u"TI-SCREEN");
 get_string_descriptor(manufacturer, u"Alexandre TOMAS");
 
-// windows STRING for auto installing driver
+// ---- WINUSB SANS PILOTE A INSTALLER (Microsoft OS Descriptors 1.0) ----
+// Windows demande la chaine 0xEE, puis avec DEMANDE_MS le pilote voulu (4) et ses reglages (5).
+#define DEMANDE_MS 0x01
+
 static uint8_t ms_os_string[] = {
-    0x12,              // bLength = 18
-    0x03,              // bDescriptorType = String
-    'M',0, 'S',0, 'F',0, 'T',0, '1',0, '0',0, '0',0,  // "MSFT100" UTF-16
-    0x01,              // bMS_VendorCode — code de ta vendor request
-    0x00               // bPad
+    0x12, 0x03, 'M',0, 'S',0, 'F',0, 'T',0, '1',0, '0',0, '0',0, DEMANDE_MS, 0x00
 };
 
 static uint8_t ms_compat_id[] = {
-    // Header (8 bytes)
     0x28, 0x00, 0x00, 0x00,  // dwLength = 40
     0x00, 0x01,              // bcdVersion = 1.00
     0x04, 0x00,              // wIndex = Compatible ID
     0x01,                    // bCount = 1 fonction
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // réservé
-
-    // Function section (24 bytes)
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00,                    // bFirstInterfaceNumber
-    0x01,                    // réservé (doit être 1)
-    'W','I','N','U','S','B',0x00,0x00,  // compatibleID
-    0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,  // subCompatibleID
-    0x00,0x00,0x00,0x00,0x00,0x00   // réservé
+    0x01,                    // reserve (doit etre 1)
+    'W','I','N','U','S','B',0x00,0x00,
+    0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
+    0x00,0x00,0x00,0x00,0x00,0x00
 };
 
+// l'identifiant par lequel les programmes du PC trouvent l'appareil
+static struct {
+    uint32_t taille;
+    uint16_t version, index, nombre;
+    uint32_t taille_propriete, genre;       // 7 = liste de textes
+    uint16_t taille_nom;
+    uint16_t nom[21];
+    uint32_t taille_valeur;
+    uint16_t valeur[40];                    // deux zeros a la fin
+} __attribute__((packed)) ms_proprietes = {
+    146, 0x0100, 5, 1, 136, 7,
+    42, u"DeviceInterfaceGUIDs",
+    80, u"{C9ED1F8E-AFC3-4F08-B87E-463F6CDAD5D7}"
+};
+_Static_assert(sizeof ms_os_string == 18 && sizeof ms_compat_id == 40 && sizeof ms_proprietes == 146, "tailles MS OS");
 
 static const usb_string_descriptor_t *const strings[] = {
     (const usb_string_descriptor_t *)&manufacturer,

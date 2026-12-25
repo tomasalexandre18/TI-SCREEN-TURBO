@@ -47,8 +47,34 @@ static usb_device_t appareil;
 // le PC vient de (re)configurer la liaison : la bibliotheque a recree les canaux, nos reglages sont perdus
 static bool a_regler;
 
+static usb_error_t envoye(usb_endpoint_t c, usb_transfer_status_t s, size_t n, usb_transfer_data_t *d) {
+    (void)c; (void)s; (void)n; (void)d;
+    return USB_SUCCESS;
+}
+
+// Windows demande quel pilote utiliser : on repond WinUSB, qu'il a deja. Le reste est pour usbdrvce.
+static usb_error_t demande(const usb_control_setup_t *q) {
+    void *reponse;
+    usb_control_setup_t envoi = *q;
+    if (q->bmRequestType == 0x80 && q->bRequest == 6 && q->wValue == 0x03EE) {
+        reponse = ms_os_string;
+        envoi.wLength = sizeof ms_os_string;
+    } else if ((q->bmRequestType & 0xFE) == 0xC0 && q->bRequest == DEMANDE_MS && q->wIndex == 4) {
+        reponse = ms_compat_id;
+        envoi.wLength = sizeof ms_compat_id;
+    } else if ((q->bmRequestType & 0xFE) == 0xC0 && q->bRequest == DEMANDE_MS && q->wIndex == 5) {
+        reponse = &ms_proprietes;
+        envoi.wLength = sizeof ms_proprietes;
+    } else return USB_SUCCESS;
+    const usb_device_t pc = usb_FindDevice(NULL, NULL, USB_SKIP_HUBS);
+    // la bibliotheque raccourcit elle-meme si le PC en veut moins ; en cas d'echec, elle refuse la demande
+    if (!pc || usb_ScheduleDefaultControlTransfer(pc, &envoi, reponse, envoye, NULL) != USB_SUCCESS) return USB_SUCCESS;
+    return USB_IGNORE;
+}
+
 static usb_error_t evenement(usb_event_t e, void *d, usb_callback_data_t *x) {
     (void)x;
+    if (e == USB_DEFAULT_SETUP_EVENT) return demande(d);
     if (e == USB_DEVICE_CONNECTED_EVENT && !(usb_GetRole() & USB_ROLE_DEVICE)) usb_ResetDevice(d);
     else if (e == USB_DEVICE_ENABLED_EVENT) appareil = d;
     else if (e == USB_HOST_CONFIGURE_EVENT) a_regler = true;

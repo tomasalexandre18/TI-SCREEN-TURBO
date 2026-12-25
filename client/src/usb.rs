@@ -13,7 +13,8 @@ use std::time::Duration;
 
 /// Petits transferts en file : l'image suivante est codee pendant que la fin de la precedente part.
 const MORCEAU: usize = 2048;
-const VERSION: u16 = 0x0606;
+/// meme protocole : 0x0607 ajoute seulement le pilote automatique
+const VERSIONS: [u16; 2] = [0x0606, 0x0607];
 const DELAI: Duration = Duration::from_secs(5);
 
 /// Calculatrice connectee. La fermer (`drop`) laisse finir ce qui est en route et rend la main a l'app.
@@ -83,7 +84,7 @@ impl Calculatrice {
     /// Se connecte tout de suite, ou echoue.
     pub fn ouvrir() -> Result<Self, Erreur> {
         let info = trouver().ok_or(Erreur::Absente)?;
-        if info.device_version() != VERSION {
+        if !VERSIONS.contains(&info.device_version()) {
             return Err(Erreur::Version(info.device_version()));
         }
         let i = info.open().wait()?.claim_interface(0).wait()?;

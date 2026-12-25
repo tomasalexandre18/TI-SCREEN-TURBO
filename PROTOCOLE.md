@@ -1,7 +1,7 @@
 # TI-SCREEN-TURBO : protocole et encodage
 
 Affiche l'écran du PC sur une TI-83 Premium CE / 84 Plus CE par USB, en 320×240 et 16 bits par pixel (RGB565).
-Version du protocole : **6** (`bcdDevice` 0x0606).
+Version du protocole : **6** (`bcdDevice` 0x0607 ; 0x0606 = même protocole, sans le pilote automatique).
 
 1. [Vue d'ensemble](#1-vue-densemble)
 2. [Transport USB](#2-transport-usb)
@@ -331,7 +331,7 @@ L'app affiche une page d'accueil tant qu'aucune session n'est ouverte. Le décod
 
 - **Signe de vie :** quand l'image ne bouge pas, le PC envoie un bloc vide toutes les 500 ms. Après environ 4 s sans rien, l'app affiche « Le PC ne répond plus ».
 - **Reprise :** si le PC est resté muet plus de 2 s, il rouvre la session et redessine tout l'écran, car l'accueil l'a peut-être recouvert.
-- **Compatibilité :** le client n'accepte que l'app 0x0606. L'app 0x0605 et son client sont gardés dans `variantes/secours-0605`.
+- **Compatibilité :** le client accepte les apps 0x0606 et 0x0607 (la seconde se fait poser WinUSB par Windows, voir `usb_header.h` ; vérifiable avec `cargo run --release --example pilote`). L'app 0x0605 et son client sont gardés dans `variantes/secours-0605`.
 - **Câble :** l'app lit la présence de la tension du PC (registre `0xE20082`, bit 1), car usbdrvce ne signale pas un débranchement. Elle réinitialise alors l'USB et affiche « Câble débranché ». Elle refait aussi ses réglages dès que le PC reconfigure la liaison (veille, réinitialisation).
 - **Reconnexion :** le programme PC attend la calculatrice, au lancement comme après une coupure, puis rouvre la session et redessine la dernière image.
 

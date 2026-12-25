@@ -62,6 +62,8 @@ pub struct Service {
     ecran: Option<EcranVirtuel>,
     /// disparitions recentes de l'ecran virtuel
     pertes: Vec<Instant>,
+    /// depuis quand une calculatrice est branchee sans pilote
+    sans_pilote: Option<Instant>,
     /// prochaine verification du port pendant l'affichage
     controle: Instant,
     /// calculatrice en mode normal, deja verifiee
@@ -78,7 +80,7 @@ pub struct Service {
 impl Service {
     pub fn new(commun: Arc<Commun>, dire: Dire) -> Self {
         let t = Instant::now();
-        Self { commun, dire, montre: None, en_cours: None, ecran: None, pertes: vec![], controle: t, connue: None, refus: 0, prochain: t, titurbo_la: false, ancienne: false, arretee: false, verrou: false, erreur: None }
+        Self { commun, dire, montre: None, en_cours: None, ecran: None, pertes: vec![], sans_pilote: None, controle: t, connue: None, refus: 0, prochain: t, titurbo_la: false, ancienne: false, arretee: false, verrou: false, erreur: None }
     }
 
     /// Jusqu'a [`Commande::Quitter`]. Au retour, l'USB et l'ecran virtuel sont rendus.
@@ -225,13 +227,21 @@ impl Service {
 
     fn mode_normal(&mut self) {
         self.ancienne = false;
-        let chemin = match ti_gestion::chercher() {
+        let branchement = ti_gestion::chercher();
+        if !matches!(branchement, Branchement::SansPilote) {
+            self.sans_pilote = None;
+        }
+        let chemin = match branchement {
             Branchement::Aucune => {
                 (self.connue, self.refus, self.erreur) = (None, 0, None);
                 self.montrer(Vue::Attente, String::new());
                 return;
             }
             Branchement::SansPilote => {
+                // Windows met un instant a poser le pilote apres un branchement
+                if self.sans_pilote.get_or_insert_with(Instant::now).elapsed() < Duration::from_secs(4) {
+                    return;
+                }
                 self.montrer(Vue::Pilote, "Installe TI Connect CE".into());
                 self.signaler("pilote", "Le pilote de la calculatrice manque");
                 return;
