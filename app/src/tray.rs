@@ -14,14 +14,14 @@ pub enum Icone {
     Grise,
     Prete,
     Direct,
-    Pause,
+    Arretee,
     /// quelque chose a faire
     Point,
 }
 
 pub enum Signal {
     Ouvrir,
-    Pause,
+    Basculer,
     Quitter,
     Verrou(bool),
     /// Windows se ferme : il faut avoir fini au retour
@@ -130,7 +130,7 @@ fn dessiner(i: Icone) -> Option<HICON> {
         Icone::Grise => [0x6F, 0x78, 0x83],
         Icone::Prete | Icone::Point => [0x3A, 0xA0, 0xE0],
         Icone::Direct => [0xFF, 0x7A, 0x1A],
-        Icone::Pause => [0xF4, 0xF7, 0xFA],
+        Icone::Arretee => [0xF4, 0xF7, 0xFA],
     };
     // couleur d'un point de la figure, de 0 a 1 ; rien = transparent
     let point = |x: f32, y: f32| -> Option<[u8; 3]> {
@@ -142,7 +142,7 @@ fn dessiner(i: Icone) -> Option<HICON> {
         }
         let touche = |a: f32| ((a * 1.0) % 0.22) < 0.13;
         if (0.24..0.76).contains(&x) && (0.11..0.52).contains(&y) {
-            if i == Icone::Pause && ((0.38..0.46).contains(&x) || (0.54..0.62).contains(&x)) && (0.2..0.43).contains(&y) {
+            if i == Icone::Arretee && ((0.38..0.46).contains(&x) || (0.54..0.62).contains(&x)) && (0.2..0.43).contains(&y) {
                 return Some([0x24, 0x28, 0x2E]);
             }
             return Some(ecran);
@@ -180,8 +180,8 @@ unsafe fn menu(h: HWND) -> Option<Signal> {
         let m = CreatePopupMenu().ok()?;
         let _ = AppendMenuW(m, MF_STRING, 1, w!("Ouvrir"));
         match ETAT.lock().unwrap().0 {
-            Icone::Direct => { let _ = AppendMenuW(m, MF_STRING, 2, w!("Pause")); }
-            Icone::Pause => { let _ = AppendMenuW(m, MF_STRING, 2, w!("Reprendre")); }
+            Icone::Direct => { let _ = AppendMenuW(m, MF_STRING, 2, w!("Arrêter")); }
+            Icone::Arretee => { let _ = AppendMenuW(m, MF_STRING, 2, w!("Démarrer")); }
             _ => {}
         }
         let _ = AppendMenuW(m, MF_SEPARATOR, 0, None);
@@ -193,7 +193,7 @@ unsafe fn menu(h: HWND) -> Option<Signal> {
         let _ = SetForegroundWindow(h);
         let choix = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, p.x, p.y, None, h, None).0;
         let _ = DestroyMenu(m);
-        [Signal::Ouvrir, Signal::Pause, Signal::Quitter].into_iter().nth((choix as usize).checked_sub(1)?)
+        [Signal::Ouvrir, Signal::Basculer, Signal::Quitter].into_iter().nth((choix as usize).checked_sub(1)?)
     }
 }
 

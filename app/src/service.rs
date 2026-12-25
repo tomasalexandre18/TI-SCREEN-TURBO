@@ -16,9 +16,10 @@ use ti_screen_turbo::{Direct, Erreur, Evenement, Image, Qualite, Reglages};
 #[derive(Debug)]
 pub enum Commande {
     Installer,
-    Pause,
-    Reprendre,
-    /// reprendre si c'est en pause, sinon l'inverse
+    Arreter,
+    /// ou reessayer
+    Demarrer,
+    /// l'un ou l'autre
     Basculer,
     Source,
     Priorites,
@@ -67,7 +68,7 @@ pub struct Service {
     prochain: Instant,
     titurbo_la: bool,
     ancienne: bool,
-    pause: bool,
+    arretee: bool,
     verrou: bool,
     erreur: Option<String>,
 }
@@ -75,7 +76,7 @@ pub struct Service {
 impl Service {
     pub fn new(commun: Arc<Commun>, dire: Dire) -> Self {
         let t = Instant::now();
-        Self { commun, dire, montre: None, en_cours: None, ecran: None, controle: t, connue: None, refus: 0, prochain: t, titurbo_la: false, ancienne: false, pause: false, verrou: false, erreur: None }
+        Self { commun, dire, montre: None, en_cours: None, ecran: None, controle: t, connue: None, refus: 0, prochain: t, titurbo_la: false, ancienne: false, arretee: false, verrou: false, erreur: None }
     }
 
     /// Jusqu'a [`Commande::Quitter`]. Au retour, l'USB et l'ecran virtuel sont rendus.
@@ -96,9 +97,9 @@ impl Service {
     fn obeir(&mut self, c: Commande) {
         match c {
             Commande::Installer => self.installer(),
-            Commande::Pause => self.pause = true,
-            Commande::Reprendre => self.reprendre(),
-            Commande::Basculer => if self.pause { self.reprendre() } else { self.pause = true },
+            Commande::Arreter => self.arretee = true,
+            Commande::Demarrer => self.demarrer(),
+            Commande::Basculer => if self.arretee { self.demarrer() } else { self.arretee = true },
             Commande::Verrou(v) => self.verrou = v,
             Commande::Source => {
                 self.erreur = None;
@@ -121,13 +122,13 @@ impl Service {
             Commande::Touches => self.couper(),
             Commande::Quitter => {}
         }
-        if self.pause || self.verrou {
+        if self.arretee || self.verrou {
             self.couper();
         }
     }
 
-    fn reprendre(&mut self) {
-        (self.pause, self.erreur, self.connue) = (false, None, None);
+    fn demarrer(&mut self) {
+        (self.arretee, self.erreur, self.connue) = (false, None, None);
         self.prochain = Instant::now();
     }
 
@@ -142,11 +143,16 @@ impl Service {
             // debranchee ou TITURBO quitte, meme si rien n'etait en train de partir : l'ecran virtuel ne doit pas rester
             self.couper();
             self.rendre_ecran();
+            // rebrancher relance
+            self.arretee = false;
         } else if self.en_cours.is_some() {
             return;
+        } else if self.arretee || self.verrou || self.ancienne || self.erreur.is_some() {
+            // un ecran qu'on ne voit pas ne doit pas garder de fenetres
+            self.rendre_ecran();
         }
         if la && !self.titurbo_la && !self.commun.prefs.lock().unwrap().au_branchement {
-            self.pause = true;
+            self.arretee = true;
         }
         self.titurbo_la = la;
         if la { self.titurbo() } else { self.mode_normal() }
@@ -183,8 +189,8 @@ impl Service {
         } else if self.ancienne {
             self.montrer(Vue::Ancienne, "Quitte-le sur la calculatrice".into());
             self.signaler("ancienne", "TITURBO n'est pas à jour");
-        } else if self.pause {
-            self.montrer(Vue::Pause, String::new());
+        } else if self.arretee {
+            self.montrer(Vue::Arretee, String::new());
         } else if let Some(e) = self.erreur.clone() {
             self.montrer(Vue::Echec, e);
         } else if Instant::now() >= self.prochain {
@@ -337,7 +343,7 @@ impl Service {
             Vue::Prete => (Icone::Prete, "Prête"),
             Vue::Installation => (Icone::Prete, "Installation…"),
             Vue::Direct => (Icone::Direct, "En direct"),
-            Vue::Pause | Vue::Verrouille => (Icone::Pause, "En pause"),
+            Vue::Arretee | Vue::Verrouille => (Icone::Arretee, "Arrêtée"),
             _ => (Icone::Point, "À faire"),
         };
         tray::montrer(icone, texte);

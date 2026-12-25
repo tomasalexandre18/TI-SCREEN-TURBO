@@ -1,6 +1,6 @@
 import { Button, CheckBox, ComboBox, Palette, ProgressIndicator, Slider } from "std-widgets.slint";
 
-export enum Vue { attente, pilote, verification, installer, mettre-a-jour, ancienne, remplacer, installation, echec, non-gere, prete, direct, pause, verrouille }
+export enum Vue { attente, pilote, verification, installer, mettre-a-jour, ancienne, remplacer, installation, echec, non-gere, prete, direct, arretee, verrouille }
 export enum Page { accueil, source, reglages }
 
 export struct Source { nom: string, taille: string }
@@ -139,8 +139,8 @@ export component App inherits Window {
     callback priorites(int, int, int);
     callback installer();
     callback annuler();
-    callback pause();
-    callback reprendre();
+    callback arreter();
+    callback demarrer();
     callback changer-windows(bool);
     callback changer-branchement(bool);
     callback changer-touches(int);
@@ -191,7 +191,7 @@ export component App inherits Window {
                 spacing: 44px;
                 VerticalLayout {
                     alignment: center;
-                    Calculette { dalle: vue == Vue.prete || vue == Vue.pause ? #f4f7fa : vue == Vue.installation ? #3aa0e0 : #4b525b; }
+                    Calculette { dalle: vue == Vue.prete || vue == Vue.arretee ? #f4f7fa : vue == Vue.installation ? #3aa0e0 : #4b525b; }
                 }
                 VerticalLayout {
                     alignment: center;
@@ -209,7 +209,7 @@ export component App inherits Window {
                             : vue == Vue.non-gere ? "Version pas encore gérée"
                             : vue == Vue.prete ? "Ouvre TITURBO"
                             : vue == Vue.verrouille ? "PC verrouillé"
-                            : "En pause";
+                            : "Image arrêtée";
                     }
                     if vue == Vue.installation: ProgressIndicator { progress: progression; }
                     if vue == Vue.prete: HorizontalLayout {
@@ -261,12 +261,12 @@ export component App inherits Window {
                 if page == Page.reglages: Button { text: "Quitter"; clicked => { quitter(); } }
                 Rectangle { horizontal-stretch: 1; }
                 if page == Page.accueil && vue == Vue.direct: Text { text: cadence + " images/s"; vertical-alignment: center; }
-                if page == Page.accueil && vue == Vue.direct: Button { text: "Pause"; clicked => { pause(); } }
-                if page == Page.accueil && vue == Vue.pause: Button { text: "Reprendre"; primary: true; clicked => { reprendre(); } }
+                if page == Page.accueil && vue == Vue.direct: Button { text: "Arrêter"; clicked => { arreter(); } }
+                if page == Page.accueil && vue == Vue.arretee: Button { text: "Démarrer"; primary: true; clicked => { demarrer(); } }
                 if page == Page.accueil && vue == Vue.installer: Button { text: "Installer"; primary: true; clicked => { installer(); } }
                 if page == Page.accueil && vue == Vue.mettre-a-jour: Button { text: "Mettre à jour"; primary: true; clicked => { installer(); } }
                 if page == Page.accueil && vue == Vue.remplacer: Button { text: "Remplacer"; primary: true; clicked => { installer(); } }
-                if page == Page.accueil && vue == Vue.echec: Button { text: "Réessayer"; primary: true; clicked => { reprendre(); } }
+                if page == Page.accueil && vue == Vue.echec: Button { text: "Réessayer"; primary: true; clicked => { demarrer(); } }
                 if page == Page.accueil && vue == Vue.installation: Button { text: "Annuler"; clicked => { annuler(); } }
                 if page == Page.source: Button { text: "Annuler"; clicked => { root.page = Page.accueil; } }
                 if page == Page.source: Button { text: "Montrer"; primary: true; clicked => { montrer(choisie); root.page = Page.accueil; } }

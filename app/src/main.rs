@@ -175,8 +175,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
         let envoyer = |o: &Sender<Commande>, c: fn() -> Commande| { let o = o.clone(); move || { let _ = o.send(c()); } };
         app.on_installer(envoyer(&ordres, || Commande::Installer));
-        app.on_pause(envoyer(&ordres, || Commande::Pause));
-        app.on_reprendre(envoyer(&ordres, || Commande::Reprendre));
+        app.on_arreter(envoyer(&ordres, || Commande::Arreter));
+        app.on_demarrer(envoyer(&ordres, || Commande::Demarrer));
         let c = commun.clone();
         app.on_annuler(move || c.annuler.store(true, Ordering::Relaxed));
     }
@@ -201,7 +201,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (a, c, o) = (app.as_weak(), commun.clone(), ordres.clone());
     tray::lancer(move |s| match s {
         Signal::Ouvrir => { let c = c.clone(); let _ = a.upgrade_in_event_loop(move |a| ouvrir(&a, &c)); }
-        Signal::Pause => { let _ = o.send(Commande::Basculer); }
+        Signal::Basculer => { let _ = o.send(Commande::Basculer); }
         Signal::Verrou(v) => { let _ = o.send(Commande::Verrou(v)); }
         Signal::Quitter => drop(partir()),
         Signal::Fin => { let _ = partir().join(); }
@@ -224,7 +224,7 @@ fn apercus(dossier: std::path::PathBuf) -> Result<(), Box<dyn std::error::Error>
     let etapes: &[&str] = &["prgm", "A", "entrer", "→", "TITURBO", "entrer"];
     let mut vues: Vec<(&str, Page, Vue, &str)> = vec![("source", Page::Source, Vue::Direct, ""), ("reglages", Page::Reglages, Vue::Direct, "")];
     for (n, v, m) in [("attente", Vue::Attente, ""), ("pilote", Vue::Pilote, "Installe TI Connect CE"), ("installer", Vue::Installer, ""), ("remplacer", Vue::Remplacer, "arTIfiCE s'installe sous ce nom"),
-        ("installation", Vue::Installation, ""), ("echec", Vue::Echec, "La calculatrice a été débranchée"), ("prete", Vue::Prete, ""), ("direct", Vue::Direct, ""), ("pause", Vue::Pause, "")] {
+        ("installation", Vue::Installation, ""), ("echec", Vue::Echec, "La calculatrice a été débranchée"), ("prete", Vue::Prete, ""), ("direct", Vue::Direct, ""), ("arretee", Vue::Arretee, "")] {
         vues.push((n, Page::Accueil, v, m));
     }
     app.show()?;

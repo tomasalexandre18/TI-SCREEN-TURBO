@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
 <title>Parcours de l'app TI-SCREEN-TURBO</title>
-<meta name="claude:search" content="Schéma des états de l'application de bureau TI-SCREEN-TURBO : ouverture, calculatrice non branchée, installation, guide, image en direct, pause, câble retiré, fenêtre fermée et tray. Trois graphes, dont le branchement quand la fenêtre est fermée, et deux tableaux de ce qui s'affiche sur la fenêtre, le tray et la calculatrice.">
+<meta name="claude:search" content="Schéma des états de l'application de bureau TI-SCREEN-TURBO : ouverture, calculatrice non branchée, installation, guide, image en direct, arrêt, câble retiré, fenêtre fermée et tray. Trois graphes, dont le branchement quand la fenêtre est fermée, et deux tableaux de ce qui s'affiche sur la fenêtre, le tray et la calculatrice.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Outfit:wght@600&display=swap">
 <style>
@@ -67,8 +67,8 @@ draw('g1',[
   ['M370 496V563',"l'utilisateur l'ouvre",290,534],
   ['M430 565V498','quitté sur la calculatrice',522,534],
   ['M510 586H1035V140H852','câble retiré, à tout moment',850,578],
-  ['M510 634H668','veille ou Pause',590,626],
-  ['M670 656H512','réveil ou Reprendre',590,676]
+  ['M510 634H678','Arrêter ou PC verrouillé',590,626],
+  ['M680 656H512','Démarrer ou déverrouillé',590,676]
 ],[
   [400,36,"Ouvrir l'app",'s'],
   [400,140,'Calculatrice branchée ?','q',220,54],
@@ -79,7 +79,7 @@ draw('g1',[
   [962,360,'Échec|Réessayer','',104],
   [400,470,'Guide|ouvrir TITURBO','',230],
   [400,620,'Image en direct','live',220,110],
-  [765,645,'En pause']
+  [775,645,'Arrêtée|écran virtuel retiré']
 ]);
 draw('g2',[
   ['M235 80H318'],
@@ -137,8 +137,8 @@ const U=[
  ['Câble retiré','Retire l\'écran virtuel, attend','Icône grise'],
  ['Faux contact','Reprend seule','Rien'],
  ['Câble retiré pendant l\'installation','Arrête, reprend au prochain clic','Notification'],
- ['Pause, puis rebranchement','Reste en pause','Icône pause'],
- ['Session verrouillée ou veille','Coupe l\'image, reprend ensuite','Rien'],
+ ['Arrêtée, puis rebranchée',"Relance l'image",'Icône orange'],
+ ['Session verrouillée ou veille','Retire l\'écran virtuel, reprend ensuite','Rien'],
  ['Deuxième calculatrice','Garde la première','Rien'],
  ['Port pris par un autre logiciel','Réessaie','Rien'],
  ['App relancée','Ouvre la fenêtre existante','Fenêtre']];
@@ -148,8 +148,8 @@ const R=[
  ['Installation','Progression','Continue','Transfert'],
  ['Échec','Cause, Réessayer','Notification','Écran normal'],
  ['TITURBO fermé','Touches à presser','Icône prête','Écran normal'],
- ['En direct','Réglages, Pause','Icône orange','Écran du PC'],
- ['En pause','Reprendre','Icône pause','Accueil TITURBO'],
+ ['En direct','Réglages, Arrêter','Icône orange','Écran du PC'],
+ ['Arrêtée','Démarrer','Icône blanche','Accueil TITURBO'],
  ['À mettre à jour','Bouton Mettre à jour','Notification unique','TITURBO ancien'],
  ['Mode examen','Mode examen actif','Icône grise','Écran normal'],
  ['Câble retiré','Brancher la calculatrice','Icône grise','Déconnecté'],
