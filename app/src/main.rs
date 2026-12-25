@@ -1,0 +1,247 @@
+//! La fenetre de TI-SCREEN-TURBO. Tout le travail est dans [`service`], qui tourne fenetre fermee.
+#![windows_subsystem = "windows"]
+mod ecrans;
+mod kit;
+mod prefs;
+mod service;
+mod tray;
+
+use prefs::{Prefs, VIRTUEL};
+use service::{Commande, Commun, Nouvelle, Service};
+use slint::{CloseRequestResponse, ComponentHandle, Model, ModelRc, Rgb8Pixel, SharedPixelBuffer, SharedString, VecModel};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Sender, channel};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use ti_screen_turbo::{Image, Priorites};
+use tray::Signal;
+use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
+use windows::Win32::System::Threading::CreateMutexW;
+use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, SetForegroundWindow};
+use windows::core::w;
+
+slint::include_modules!();
+
+#[global_allocator]
+static MEMOIRE: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
+fn pixels(im: &Image) -> SharedPixelBuffer<Rgb8Pixel> {
+    let mut b = SharedPixelBuffer::<Rgb8Pixel>::new(Image::LARGEUR as u32, Image::HAUTEUR as u32);
+    let c = im.colonnes();
+    for (i, p) in b.make_mut_slice().iter_mut().enumerate() {
+        let v = c[i % Image::LARGEUR * Image::HAUTEUR + i / Image::LARGEUR] as u32;
+        *p = Rgb8Pixel::new(((v >> 11) * 255 / 31) as u8, ((v >> 5 & 63) * 255 / 63) as u8, ((v & 31) * 255 / 31) as u8);
+    }
+    b
+}
+
+fn recevoir(app: &App, n: Nouvelle) {
+    match n {
+        Nouvelle::Vue(v, m, etapes) => {
+            if v == Vue::Installation {
+                app.set_progression(0.);
+            }
+            app.set_vue(v);
+            app.set_message(m.into());
+            app.set_etapes(ModelRc::new(VecModel::from_iter(etapes.iter().map(|e| SharedString::from(*e)))));
+        }
+        Nouvelle::Progression(p) => app.set_progression(p),
+        Nouvelle::Cadence(c) => app.set_cadence(c),
+        Nouvelle::Apercu(im) => app.set_apercu(slint::Image::from_rgb8(pixels(&im))),
+    }
+}
+
+/// Les sources proposees, avec leur nom Windows, et celle qui est choisie.
+fn sources(commun: &Commun) -> (Vec<String>, Vec<Source>, i32) {
+    let mut noms = vec![VIRTUEL.to_string()];
+    let mut vues = vec![Source { nom: "Écran virtuel".into(), taille: "960 × 720".into() }];
+    let voulue = commun.prefs.lock().unwrap().source.clone();
+    let (mut choisie, mut principal) = (None, 0);
+    for (i, e) in ecrans::lister(&commun.virtuel.lock().unwrap()).into_iter().enumerate() {
+        if e.principal {
+            principal = noms.len();
+        }
+        if e.nom == voulue {
+            choisie = Some(noms.len());
+        }
+        vues.push(Source { nom: format!("Écran {}", i + 1).into(), taille: format!("{} × {}", e.taille.0, e.taille.1).into() });
+        noms.push(e.nom);
+    }
+    let choisie = if voulue == VIRTUEL { 0 } else { choisie.unwrap_or(principal) };
+    (noms, vues, choisie as i32)
+}
+
+fn montrer_sources(app: &App, commun: &Commun) -> Vec<String> {
+    let (noms, vues, choisie) = sources(commun);
+    app.set_sources(ModelRc::new(VecModel::from(vues)));
+    app.set_source(choisie);
+    noms
+}
+
+fn ouvrir(app: &App, commun: &Commun) {
+    montrer_sources(app, commun);
+    commun.visible.store(true, Ordering::Relaxed);
+    let _ = app.show();
+    app.window().set_minimized(false);
+    if let Ok(h) = unsafe { FindWindowW(None, w!("TI-SCREEN-TURBO")) } {
+        let _ = unsafe { SetForegroundWindow(h) };
+    }
+}
+
+/// Ferme l'USB et l'ecran virtuel, puis l'app. Bloque jusque-la.
+fn quitter(commun: &Commun, ordres: &Sender<Commande>, fil: &Mutex<Option<std::thread::JoinHandle<()>>>) {
+    commun.annuler.store(true, Ordering::Relaxed);
+    let _ = ordres.send(Commande::Quitter);
+    if let Some(f) = fil.lock().unwrap().take() {
+        let _ = f.join();
+    }
+    tray::retirer();
+    let _ = slint::quit_event_loop();
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let [a, dossier] = &args[..] && a == "--apercu" {
+        return apercus(dossier.into());
+    }
+    let _seule = unsafe { CreateMutexW(None, false, w!("TI-SCREEN-TURBO")) };
+    if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+        tray::reveiller();
+        return Ok(());
+    }
+    let commun = Arc::new(Commun { prefs: Mutex::new(Prefs::lire()), visible: AtomicBool::new(false), annuler: AtomicBool::new(false), virtuel: Mutex::default() });
+    let (ordres, commandes) = channel();
+    let app = App::new()?;
+    {
+        let p = commun.prefs.lock().unwrap();
+        app.set_latence(p.priorites.latence.into());
+        app.set_fluidite(p.priorites.fluidite.into());
+        app.set_nettete(p.priorites.nettete.into());
+        app.set_au_branchement(p.au_branchement);
+        app.set_touches(p.touches as i32);
+        app.set_avec_windows(prefs::avec_windows());
+    }
+
+    let faible = app.as_weak();
+    let dire = Arc::new(move |n| { let _ = faible.upgrade_in_event_loop(move |a| recevoir(&a, n)); });
+    let service = Service::new(commun.clone(), dire);
+    let fil = Arc::new(Mutex::new(Some(std::thread::spawn(move || service.tourner(commandes)))));
+
+    // chaque bouton : changer les reglages, les garder, prevenir le service
+    let changer = {
+        let (c, o) = (commun.clone(), ordres.clone());
+        move |f: &dyn Fn(&mut Prefs), ordre: Option<Commande>| {
+            let mut p = c.prefs.lock().unwrap();
+            f(&mut p);
+            p.ecrire();
+            drop(p);
+            if let Some(x) = ordre {
+                let _ = o.send(x);
+            }
+        }
+    };
+    let noms = Arc::new(Mutex::new(vec![]));
+    {
+        let (a, c, n) = (app.as_weak(), commun.clone(), noms.clone());
+        app.on_ouvrir_sources(move || *n.lock().unwrap() = montrer_sources(&a.unwrap(), &c));
+        let (a, ch) = (app.as_weak(), changer.clone());
+        app.on_montrer(move |i| {
+            let Some(nom) = noms.lock().unwrap().get(i as usize).cloned() else { return };
+            a.unwrap().set_source(i);
+            ch(&|p| p.source = nom.clone(), Some(Commande::Source));
+        });
+        let (a, ch) = (app.as_weak(), changer.clone());
+        app.on_priorites(move |l, f, n| {
+            let a = a.unwrap();
+            (a.set_latence(l), a.set_fluidite(f), a.set_nettete(n));
+            ch(&|p| p.priorites = Priorites { latence: l as u8, fluidite: f as u8, nettete: n as u8 }, Some(Commande::Priorites));
+        });
+        let (a, ch) = (app.as_weak(), changer.clone());
+        app.on_changer_touches(move |i| {
+            a.unwrap().set_touches(i);
+            ch(&|p| p.touches = i.clamp(0, 3) as usize, Some(Commande::Touches));
+        });
+        let (a, ch) = (app.as_weak(), changer.clone());
+        app.on_changer_branchement(move |oui| {
+            a.unwrap().set_au_branchement(oui);
+            ch(&|p| p.au_branchement = oui, None);
+        });
+        let a = app.as_weak();
+        app.on_changer_windows(move |oui| {
+            prefs::mettre_avec_windows(oui);
+            a.unwrap().set_avec_windows(prefs::avec_windows());
+        });
+        let envoyer = |o: &Sender<Commande>, c: fn() -> Commande| { let o = o.clone(); move || { let _ = o.send(c()); } };
+        app.on_installer(envoyer(&ordres, || Commande::Installer));
+        app.on_pause(envoyer(&ordres, || Commande::Pause));
+        app.on_reprendre(envoyer(&ordres, || Commande::Reprendre));
+        let c = commun.clone();
+        app.on_annuler(move || c.annuler.store(true, Ordering::Relaxed));
+    }
+
+    let (a, c) = (app.as_weak(), commun.clone());
+    app.window().on_close_requested(move || {
+        c.visible.store(false, Ordering::Relaxed);
+        a.unwrap().set_page(Page::Accueil);
+        CloseRequestResponse::HideWindow
+    });
+
+    let partir = {
+        let (c, o, f, a) = (commun.clone(), ordres.clone(), fil.clone(), app.as_weak());
+        move || {
+            let _ = a.upgrade_in_event_loop(|a| { let _ = a.hide(); });
+            let (c, o, f) = (c.clone(), o.clone(), f.clone());
+            std::thread::spawn(move || quitter(&c, &o, &f))
+        }
+    };
+    let p = partir.clone();
+    app.on_quitter(move || drop(p()));
+    let (a, c, o) = (app.as_weak(), commun.clone(), ordres.clone());
+    tray::lancer(move |s| match s {
+        Signal::Ouvrir => { let c = c.clone(); let _ = a.upgrade_in_event_loop(move |a| ouvrir(&a, &c)); }
+        Signal::Pause => { let _ = o.send(Commande::Basculer); }
+        Signal::Verrou(v) => { let _ = o.send(Commande::Verrou(v)); }
+        Signal::Quitter => drop(partir()),
+        Signal::Fin => { let _ = partir().join(); }
+    });
+
+    if !args.iter().any(|a| a == "--tray") {
+        ouvrir(&app, &commun);
+    }
+    slint::run_event_loop_until_quit()?;
+    Ok(())
+}
+
+/// `--apercu DOSSIER` : une image de chaque ecran, sans calculatrice, pour verifier la mise en page.
+fn apercus(dossier: std::path::PathBuf) -> Result<(), Box<dyn std::error::Error>> {
+    let app = App::new()?;
+    let s = |n: &str, t: &str| Source { nom: n.into(), taille: t.into() };
+    app.set_sources(ModelRc::new(VecModel::from(vec![s("Écran virtuel", "960 × 720"), s("Écran 1", "2560 × 1440"), s("Écran 2", "1920 × 1080")])));
+    app.set_cadence(60);
+    recevoir(&app, Nouvelle::Apercu(Image::dessiner(|x, y| ti_screen_turbo::couleur((x * 255 / 319) as u8, (y * 255 / 239) as u8, 140))));
+    let etapes: &[&str] = &["prgm", "A", "entrer", "→", "TITURBO", "entrer"];
+    let mut vues: Vec<(&str, Page, Vue, &str)> = vec![("source", Page::Source, Vue::Direct, ""), ("reglages", Page::Reglages, Vue::Direct, "")];
+    for (n, v, m) in [("attente", Vue::Attente, ""), ("pilote", Vue::Pilote, "Installe TI Connect CE"), ("installer", Vue::Installer, ""), ("remplacer", Vue::Remplacer, "arTIfiCE s'installe sous ce nom"),
+        ("installation", Vue::Installation, ""), ("echec", Vue::Echec, "La calculatrice a été débranchée"), ("prete", Vue::Prete, ""), ("direct", Vue::Direct, ""), ("pause", Vue::Pause, "")] {
+        vues.push((n, Page::Accueil, v, m));
+    }
+    app.show()?;
+    let (a, mut i) = (app.as_weak(), 0);
+    let montre = slint::Timer::default();
+    montre.start(slint::TimerMode::Repeated, Duration::from_millis(350), move || {
+        let a = a.unwrap();
+        if i > 0 && let Ok(b) = a.window().take_snapshot() {
+            let mut d = format!("P6 {} {} 255\n", b.width(), b.height()).into_bytes();
+            b.as_slice().iter().for_each(|p| d.extend([p.r, p.g, p.b]));
+            let _ = std::fs::write(dossier.join(format!("{}.ppm", vues[i - 1].0)), d);
+        }
+        let Some(&(_, page, vue, m)) = vues.get(i) else { let _ = slint::quit_event_loop(); return };
+        a.set_page(page);
+        recevoir(&a, Nouvelle::Vue(vue, m.into(), etapes));
+        a.set_progression(0.6);
+        i += 1;
+    });
+    slint::run_event_loop_until_quit()?;
+    debug_assert!(app.get_sources().row_count() == 3);
+    Ok(())
+}

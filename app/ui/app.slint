@@ -1,0 +1,277 @@
+import { Button, CheckBox, ComboBox, Palette, ProgressIndicator, Slider } from "std-widgets.slint";
+
+export enum Vue { attente, pilote, verification, installer, mettre-a-jour, ancienne, remplacer, installation, echec, non-gere, prete, direct, pause, verrouille }
+export enum Page { accueil, source, reglages }
+
+export struct Source { nom: string, taille: string }
+
+component Titre inherits Text {
+    font-size: 28px;
+    font-weight: 600;
+    wrap: word-wrap;
+    vertical-alignment: center;
+}
+
+component Touche inherits Rectangle {
+    in property <string> texte;
+    in property <bool> ecran;
+    height: 38px;
+    border-radius: ecran ? 0 : 7px;
+    border-width: ecran ? 0 : 1px;
+    border-color: Palette.border;
+    background: ecran ? transparent : Palette.control-background;
+    HorizontalLayout {
+        padding-left: ecran ? 2px : 12px;
+        padding-right: self.padding-left;
+        Text { text: root.texte; font-size: 15px; font-weight: 600; vertical-alignment: center; horizontal-alignment: center; }
+    }
+}
+
+component Calculette inherits Rectangle {
+    in property <brush> dalle;
+    width: 132px;
+    height: 236px;
+    border-radius: 16px;
+    background: #24282e;
+    Rectangle {
+        x: 11px; y: 13px; width: 110px; height: 82px;
+        border-radius: 3px;
+        background: dalle;
+        animate background { duration: 200ms; }
+    }
+    for i in 30: Rectangle {
+        x: 11px + mod(i, 5) * 22.75px;
+        y: 108px + floor(i / 5) * 19.5px;
+        width: 19px; height: 12px;
+        border-radius: 3px;
+        background: i == 0 ? #3aa0e0 : i == 5 ? #58b368 : #59616b;
+    }
+}
+
+component Curseur inherits HorizontalLayout {
+    in property <string> nom;
+    in property <int> valeur;
+    callback change(int);
+    spacing: 10px;
+    Text { text: nom; width: 66px; vertical-alignment: center; }
+    Slider {
+        accessible-label: nom;
+        horizontal-stretch: 1;
+        minimum: 0; maximum: 10; step: 1;
+        value: valeur;
+        changed(v) => { if round(v) != valeur { root.change(round(v)); } }
+    }
+    Text { text: valeur; width: 20px; font-weight: 600; horizontal-alignment: right; vertical-alignment: center; }
+}
+
+component Carte inherits Rectangle {
+    in property <Source> source;
+    in property <bool> choisie;
+    callback choisir;
+    width: 196px;
+    height: 206px;
+    border-radius: 8px;
+    border-width: choisie ? 3px : 1px;
+    border-color: choisie ? Palette.accent-background : Palette.border;
+    background: zone.has-hover ? Palette.control-background : Palette.background;
+    zone := TouchArea { clicked => { root.choisir(); } }
+    clavier := FocusScope {
+        key-pressed(e) => {
+            if e.text == " " || e.text == Key.Return { root.choisir(); return accept; }
+            reject
+        }
+    }
+    accessible-role: button;
+    accessible-label: source.nom;
+    accessible-checked: choisie;
+    accessible-action-default => { root.choisir(); }
+    VerticalLayout {
+        padding: 14px;
+        spacing: 6px;
+        Rectangle {
+            Rectangle {
+                width: 128px; height: 84px;
+                border-radius: 5px;
+                border-width: clavier.has-focus ? 4px : 3px;
+                border-color: clavier.has-focus ? Palette.accent-background : #59616b;
+                background: #24282e;
+            }
+        }
+        Text { text: source.nom; font-weight: 600; horizontal-alignment: center; overflow: elide; }
+        Text { text: source.taille; horizontal-alignment: center; }
+    }
+}
+
+component Option inherits HorizontalLayout {
+    in property <string> nom;
+    min-height: 48px;
+    Text { text: nom; vertical-alignment: center; horizontal-stretch: 1; }
+    VerticalLayout { alignment: center; @children }
+}
+
+export component App inherits Window {
+    title: "TI-SCREEN-TURBO";
+    icon: @image-url("../../calculatrice/logo.png");
+    width: 720px;
+    height: 440px;
+    default-font-family: "Segoe UI";
+    default-font-size: 15px;
+
+    in-out property <Page> page;
+    in property <Vue> vue;
+    in property <string> message;
+    in property <float> progression;
+    in property <[string]> etapes;
+    in property <image> apercu;
+    in property <int> cadence;
+    in property <[Source]> sources;
+    in property <int> source;
+    in property <int> latence: 0;
+    in property <int> fluidite: 10;
+    in property <int> nettete: 5;
+    in property <bool> avec-windows;
+    in property <bool> au-branchement: true;
+    in property <int> touches;
+    property <int> choisie;
+
+    callback ouvrir-sources();
+    callback montrer(int);
+    callback priorites(int, int, int);
+    callback installer();
+    callback annuler();
+    callback pause();
+    callback reprendre();
+    callback changer-windows(bool);
+    callback changer-branchement(bool);
+    callback changer-touches(int);
+    callback quitter();
+
+    pure function est(l: int, f: int, n: int) -> bool { latence == l && fluidite == f && nettete == n }
+
+    VerticalLayout {
+        Rectangle {
+            vertical-stretch: 1;
+
+            if page == Page.accueil && vue == Vue.direct: HorizontalLayout {
+                padding: 24px;
+                spacing: 28px;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 320px; height: 240px;
+                        background: black;
+                        Image { source: apercu; width: 100%; height: 100%; accessible-label: "Image envoyée"; }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 16px;
+                    horizontal-stretch: 1;
+                    Button {
+                        text: source >= 0 && source < sources.length ? sources[source].nom : "Écran";
+                        clicked => { root.choisie = root.source; root.ouvrir-sources(); root.page = Page.source; }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Button { text: "Réactif"; primary: est(10, 10, 4); horizontal-stretch: 1; clicked => { priorites(10, 10, 4); } }
+                        Button { text: "Fluide"; primary: est(0, 10, 5); horizontal-stretch: 1; clicked => { priorites(0, 10, 5); } }
+                        Button { text: "Net"; primary: est(0, 3, 10); horizontal-stretch: 1; clicked => { priorites(0, 3, 10); } }
+                    }
+                    VerticalLayout {
+                        spacing: 8px;
+                        Curseur { nom: "Latence"; valeur: latence; change(v) => { priorites(v, fluidite, nettete); } }
+                        Curseur { nom: "Fluidité"; valeur: fluidite; change(v) => { priorites(latence, v, nettete); } }
+                        Curseur { nom: "Netteté"; valeur: nettete; change(v) => { priorites(latence, fluidite, v); } }
+                    }
+                }
+            }
+
+            if page == Page.accueil && vue != Vue.direct: HorizontalLayout {
+                padding: 40px;
+                spacing: 44px;
+                VerticalLayout {
+                    alignment: center;
+                    Calculette { dalle: vue == Vue.prete || vue == Vue.pause ? #f4f7fa : vue == Vue.installation ? #3aa0e0 : #4b525b; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 20px;
+                    horizontal-stretch: 1;
+                    Titre {
+                        text: vue == Vue.attente ? "Branche la calculatrice"
+                            : vue == Vue.pilote ? "Le pilote TI manque"
+                            : vue == Vue.verification ? "Vérification…"
+                            : vue == Vue.installer ? "TITURBO n'est pas installé"
+                            : vue == Vue.mettre-a-jour || vue == Vue.ancienne ? "TITURBO n'est pas à jour"
+                            : vue == Vue.remplacer ? "Remplacer le programme A ?"
+                            : vue == Vue.installation ? "Installation…"
+                            : vue == Vue.echec ? "Ça n'a pas marché"
+                            : vue == Vue.non-gere ? "Version pas encore gérée"
+                            : vue == Vue.prete ? "Ouvre TITURBO"
+                            : vue == Vue.verrouille ? "PC verrouillé"
+                            : "En pause";
+                    }
+                    if vue == Vue.installation: ProgressIndicator { progress: progression; }
+                    if vue == Vue.prete: HorizontalLayout {
+                        alignment: start;
+                        spacing: 8px;
+                        for e in etapes: Touche { texte: e; ecran: e == "→"; }
+                    }
+                    if message != "": Text { text: message; wrap: word-wrap; }
+                }
+            }
+
+            if page == Page.source: Flickable {
+                content-width: max(self.width, cartes.preferred-width);
+                HorizontalLayout {
+                    padding: 24px;
+                    alignment: center;
+                    cartes := HorizontalLayout {
+                        spacing: 18px;
+                        for s[i] in sources: VerticalLayout {
+                            alignment: center;
+                            Carte { source: s; choisie: i == root.choisie; choisir => { root.choisie = i; } }
+                        }
+                    }
+                }
+            }
+
+            if page == Page.reglages: HorizontalLayout {
+                padding: 40px;
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    Option { nom: "Ouvrir avec Windows"; CheckBox { accessible-label: "Ouvrir avec Windows"; checked: avec-windows; toggled => { changer-windows(self.checked); } } }
+                    Option { nom: "Démarrer au branchement"; CheckBox { accessible-label: "Démarrer au branchement"; checked: au-branchement; toggled => { changer-branchement(self.checked); } } }
+                    Option { nom: "Touches"; ComboBox { accessible-label: "Touches"; width: 170px; model: ["Rien", "Raccourcis", "Souris", "Jeu"]; current-index: touches; selected => { changer-touches(self.current-index); } } }
+                }
+            }
+        }
+
+        Rectangle { height: 1px; background: Palette.border; }
+        Rectangle {
+            height: 62px;
+            background: Palette.alternate-background;
+            HorizontalLayout {
+                padding: 14px;
+                padding-left: 24px;
+                padding-right: 24px;
+                spacing: 12px;
+                if page == Page.accueil && vue != Vue.installation: Button { text: "Réglages"; clicked => { root.page = Page.reglages; } }
+                if page == Page.reglages: Button { text: "Quitter"; clicked => { quitter(); } }
+                Rectangle { horizontal-stretch: 1; }
+                if page == Page.accueil && vue == Vue.direct: Text { text: cadence + " images/s"; vertical-alignment: center; }
+                if page == Page.accueil && vue == Vue.direct: Button { text: "Pause"; clicked => { pause(); } }
+                if page == Page.accueil && vue == Vue.pause: Button { text: "Reprendre"; primary: true; clicked => { reprendre(); } }
+                if page == Page.accueil && vue == Vue.installer: Button { text: "Installer"; primary: true; clicked => { installer(); } }
+                if page == Page.accueil && vue == Vue.mettre-a-jour: Button { text: "Mettre à jour"; primary: true; clicked => { installer(); } }
+                if page == Page.accueil && vue == Vue.remplacer: Button { text: "Remplacer"; primary: true; clicked => { installer(); } }
+                if page == Page.accueil && vue == Vue.echec: Button { text: "Réessayer"; primary: true; clicked => { reprendre(); } }
+                if page == Page.accueil && vue == Vue.installation: Button { text: "Annuler"; clicked => { annuler(); } }
+                if page == Page.source: Button { text: "Annuler"; clicked => { root.page = Page.accueil; } }
+                if page == Page.source: Button { text: "Montrer"; primary: true; clicked => { montrer(choisie); root.page = Page.accueil; } }
+                if page == Page.reglages: Button { text: "OK"; primary: true; clicked => { root.page = Page.accueil; } }
+            }
+        }
+    }
+}

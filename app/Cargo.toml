@@ -1,0 +1,24 @@
+[package]
+name = "ti-screen-turbo-app"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "TI-SCREEN-TURBO"
+path = "src/main.rs"
+
+[dependencies]
+ti-screen-turbo = { path = "../client" }
+ti-gestion = { path = "../gestion" }
+mimalloc = { version = "3.7.3", default-features = false }
+slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg-wgpu", "accessibility"] }
+
+[dependencies.windows]
+version = "0.61.3"
+features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security_Cryptography", "Win32_System_Com", "Win32_System_Com_Urlmon", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_System_RemoteDesktop", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"]
+
+[build-dependencies]
+slint-build = "1.19.1"
+
+[profile.release]
+incremental = true

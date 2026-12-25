@@ -1,0 +1,360 @@
+//! Tout ce qui se passe sans la fenetre : surveiller le branchement, verifier, installer, afficher.
+use crate::kit::{self, Etat, Verdict};
+use crate::prefs::{Prefs, VIRTUEL};
+use crate::tray::{self, Icone};
+use crate::Vue;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use ti_gestion::Branchement;
+use ti_screen_turbo::capture::{Capture, Ecran, Reglages as Source};
+use ti_screen_turbo::clavier::{Clavier, Profil};
+use ti_screen_turbo::virtuel::EcranVirtuel;
+use ti_screen_turbo::{Direct, Erreur, Evenement, Image, Qualite, Reglages};
+
+#[derive(Debug)]
+pub enum Commande {
+    Installer,
+    Pause,
+    Reprendre,
+    /// reprendre si c'est en pause, sinon l'inverse
+    Basculer,
+    Source,
+    Priorites,
+    Touches,
+    Verrou(bool),
+    Quitter,
+}
+
+/// Ce que la fenetre doit montrer.
+pub enum Nouvelle {
+    Vue(Vue, String, &'static [&'static str]),
+    Progression(f32),
+    Cadence(i32),
+    Apercu(Image),
+}
+
+/// Partage entre la fenetre et le service.
+pub struct Commun {
+    pub prefs: Mutex<Prefs>,
+    pub visible: AtomicBool,
+    pub annuler: AtomicBool,
+    /// nom Windows de l'ecran virtuel en service
+    pub virtuel: Mutex<String>,
+}
+
+type Dire = Arc<dyn Fn(Nouvelle) + Send + Sync>;
+
+struct EnCours {
+    direct: Direct,
+    evenements: Receiver<Evenement>,
+    // s'arrete avant l'ecran virtuel, qui est dans `Service`
+    capture: Option<Capture>,
+}
+
+pub struct Service {
+    commun: Arc<Commun>,
+    dire: Dire,
+    montre: Option<(Vue, String)>,
+    en_cours: Option<EnCours>,
+    ecran: Option<EcranVirtuel>,
+    /// derniere fois ou l'ecran virtuel servait
+    ecran_utile: Instant,
+    /// calculatrice en mode normal, deja verifiee
+    connue: Option<(String, Verdict)>,
+    refus: u32,
+    prochain: Instant,
+    titurbo_la: bool,
+    ancienne: bool,
+    pause: bool,
+    verrou: bool,
+    erreur: Option<String>,
+}
+
+const ECRAN_GARDE: Duration = Duration::from_secs(10);
+
+impl Service {
+    pub fn new(commun: Arc<Commun>, dire: Dire) -> Self {
+        let t = Instant::now();
+        Self { commun, dire, montre: None, en_cours: None, ecran: None, ecran_utile: t, connue: None, refus: 0, prochain: t, titurbo_la: false, ancienne: false, pause: false, verrou: false, erreur: None }
+    }
+
+    /// Jusqu'a [`Commande::Quitter`]. Au retour, l'USB et l'ecran virtuel sont rendus.
+    pub fn tourner(mut self, commandes: Receiver<Commande>) {
+        loop {
+            self.tour();
+            let attente = if self.en_cours.is_some() { 100 } else { 400 };
+            match commandes.recv_timeout(Duration::from_millis(attente)) {
+                Ok(Commande::Quitter) | Err(RecvTimeoutError::Disconnected) => break,
+                Ok(c) => self.obeir(c),
+                Err(RecvTimeoutError::Timeout) => {}
+            }
+        }
+        self.couper();
+        self.rendre_ecran();
+    }
+
+    fn obeir(&mut self, c: Commande) {
+        match c {
+            Commande::Installer => self.installer(),
+            Commande::Pause => self.pause = true,
+            Commande::Reprendre => self.reprendre(),
+            Commande::Basculer => if self.pause { self.reprendre() } else { self.pause = true },
+            Commande::Verrou(v) => self.verrou = v,
+            Commande::Source => {
+                self.erreur = None;
+                if let Some(e) = &mut self.en_cours {
+                    e.capture = None;
+                }
+                if self.commun.prefs.lock().unwrap().source != VIRTUEL {
+                    self.rendre_ecran();
+                }
+                if self.en_cours.is_some() {
+                    self.capturer();
+                }
+            }
+            Commande::Priorites => {
+                if let Some(e) = &self.en_cours {
+                    e.direct.regler(Qualite::Priorites(self.commun.prefs.lock().unwrap().priorites));
+                }
+            }
+            // la session USB dit si on veut les touches : il faut la rouvrir
+            Commande::Touches => self.couper(),
+            Commande::Quitter => {}
+        }
+        if self.pause || self.verrou {
+            self.couper();
+        }
+    }
+
+    fn reprendre(&mut self) {
+        (self.pause, self.erreur, self.connue) = (false, None, None);
+        self.prochain = Instant::now();
+    }
+
+    fn tour(&mut self) {
+        self.suivre();
+        if self.en_cours.is_some() {
+            self.ecran_utile = Instant::now();
+            return;
+        }
+        if self.pause || self.verrou {
+            self.ecran_utile = Instant::now();
+        } else if self.ecran.is_some() && self.ecran_utile.elapsed() > ECRAN_GARDE {
+            self.rendre_ecran();
+        }
+        let la = ti_screen_turbo::port().is_some();
+        if la && !self.titurbo_la && !self.commun.prefs.lock().unwrap().au_branchement {
+            self.pause = true;
+        }
+        self.titurbo_la = la;
+        if la { self.titurbo() } else { self.mode_normal() }
+    }
+
+    /// Les evenements de l'affichage en cours, et sa fin.
+    fn suivre(&mut self) {
+        let Some(e) = &self.en_cours else { return };
+        let mut connectee = false;
+        for x in e.evenements.try_iter() {
+            match x {
+                Evenement::Connectee => connectee = true,
+                Evenement::Mesures(m) => (self.dire)(Nouvelle::Cadence(m.images_par_seconde().round() as i32)),
+                _ => {}
+            }
+        }
+        if e.direct.fini() {
+            let e = self.en_cours.take().unwrap();
+            drop(e.capture);
+            if let Err(Erreur::Version(_)) = e.direct.arreter() {
+                self.ancienne = true;
+            }
+            // TITURBO quitte, ou cable retire : laisser Windows s'en rendre compte
+            self.prochain = Instant::now() + Duration::from_millis(800);
+        } else if connectee {
+            self.montrer(Vue::Direct, String::new());
+        }
+    }
+
+    fn titurbo(&mut self) {
+        self.connue = None;
+        if self.verrou {
+            self.montrer(Vue::Verrouille, String::new());
+        } else if self.ancienne {
+            self.montrer(Vue::Ancienne, "Quitte-le sur la calculatrice".into());
+            self.signaler("ancienne", "TITURBO n'est pas à jour");
+        } else if self.pause {
+            self.montrer(Vue::Pause, String::new());
+        } else if let Some(e) = self.erreur.clone() {
+            self.montrer(Vue::Echec, e);
+        } else if Instant::now() >= self.prochain {
+            self.lancer();
+        }
+    }
+
+    fn mode_normal(&mut self) {
+        self.ancienne = false;
+        let chemin = match ti_gestion::chercher() {
+            Branchement::Aucune => {
+                (self.connue, self.refus, self.erreur) = (None, 0, None);
+                self.montrer(Vue::Attente, String::new());
+                return;
+            }
+            Branchement::SansPilote => {
+                self.montrer(Vue::Pilote, "Installe TI Connect CE".into());
+                self.signaler("pilote", "Le pilote de la calculatrice manque");
+                return;
+            }
+            Branchement::Prete(c) => c,
+        };
+        if let Some(e) = self.erreur.clone() {
+            return self.montrer(Vue::Echec, e);
+        }
+        if self.connue.as_ref().is_none_or(|(c, _)| *c != chemin) {
+            if Instant::now() < self.prochain {
+                return;
+            }
+            self.montrer(Vue::Verification, if self.refus > 1 { "La calculatrice est occupée".into() } else { String::new() });
+            match ti_gestion::Calculatrice::ouvrir(&chemin).and_then(|mut ti| kit::verifier(&mut ti)) {
+                Ok(v) => (self.connue, self.refus) = (Some((chemin, v)), 0),
+                // occupee, en examen, ou a peine branchee : sans insister
+                Err(_) => {
+                    self.refus += 1;
+                    self.prochain = Instant::now() + Duration::from_secs(if self.refus > 3 { 15 } else { 2 });
+                    return;
+                }
+            }
+        }
+        let Some((_, v)) = &self.connue else { return };
+        let numero = v.numero();
+        match v.etat.clone() {
+            Etat::Complet => self.montrer(Vue::Prete, String::new()),
+            Etat::Incomplet => {
+                self.montrer(Vue::Installer, String::new());
+                self.signaler(&format!("{numero}:installer"), "Installer TITURBO sur la calculatrice");
+            }
+            Etat::Ancien => {
+                self.montrer(Vue::MettreAJour, String::new());
+                self.signaler(&format!("{numero}:maj:{}", env!("CARGO_PKG_VERSION")), "Mettre à jour TITURBO");
+            }
+            Etat::AutreA => {
+                self.montrer(Vue::Remplacer, "arTIfiCE s'installe sous ce nom".into());
+                self.signaler(&format!("{numero}:installer"), "Installer TITURBO sur la calculatrice");
+            }
+            Etat::NonGere(m) => self.montrer(Vue::NonGere, m),
+        }
+    }
+
+    fn installer(&mut self) {
+        let Some((chemin, v)) = self.connue.take() else { return };
+        self.commun.annuler.store(false, Ordering::Relaxed);
+        self.montrer(Vue::Installation, String::new());
+        let dire = self.dire.clone();
+        if let Err(e) = kit::installer(&chemin, &v, &self.commun.annuler, |p| dire(Nouvelle::Progression(p))) {
+            if !self.commun.visible.load(Ordering::Relaxed) {
+                tray::notifier("L'installation n'a pas marché");
+            }
+            self.erreur = Some(e);
+        }
+        // `connue` est vide : le tour suivant relit la calculatrice
+        self.prochain = Instant::now();
+    }
+
+    fn lancer(&mut self) {
+        let p = self.commun.prefs.lock().unwrap().clone();
+        let clavier = [None, Some("bureau"), Some("souris"), Some("jeu")][p.touches].and_then(Profil::fourni).and_then(|t| t.parse::<Profil>().ok()).map(Clavier::new);
+        let reglages = Reglages { qualite: Qualite::Priorites(p.priorites), touches: clavier.is_some(), reconnecter: false, ..Default::default() };
+        let (tx, evenements) = channel();
+        let direct = Direct::lancer(reglages, move |e| match (e, &clavier) {
+            (Evenement::Touche(t, enfoncee), Some(k)) => k.touche(t, enfoncee),
+            (e, _) => { let _ = tx.send(e); }
+        });
+        self.en_cours = Some(EnCours { direct, evenements, capture: None });
+        self.capturer();
+    }
+
+    fn capturer(&mut self) {
+        let r = self.source().and_then(|s| {
+            let entree = self.en_cours.as_ref().unwrap().direct.entree();
+            let (commun, dire) = (self.commun.clone(), self.dire.clone());
+            let mut dernier: Option<Instant> = None;
+            Capture::lancer(s, move |im| {
+                // l'apercu ne coute rien quand la fenetre est fermee
+                if commun.visible.load(Ordering::Relaxed) && dernier.is_none_or(|d| d.elapsed() > Duration::from_millis(66)) {
+                    dernier = Some(Instant::now());
+                    dire(Nouvelle::Apercu(im.clone()));
+                }
+                entree.montrer(im);
+            })
+        });
+        match r {
+            Ok(c) => self.en_cours.as_mut().unwrap().capture = Some(c),
+            Err(e) => {
+                self.couper();
+                self.erreur = Some(e.to_string());
+            }
+        }
+    }
+
+    fn source(&mut self) -> Result<Source, Erreur> {
+        let voulue = self.commun.prefs.lock().unwrap().source.clone();
+        if voulue == VIRTUEL {
+            if self.ecran.is_none() {
+                // trois pixels Windows pour un pixel de la calculatrice
+                let v = EcranVirtuel::creer(960, 720, 150)?;
+                *self.commun.virtuel.lock().unwrap() = v.nom.clone();
+                self.ecran = Some(v);
+            }
+            return Ok(Source::virtuel(self.ecran.as_ref().unwrap()));
+        }
+        let ecrans = crate::ecrans::lister("");
+        let e = ecrans.iter().find(|e| e.nom == voulue).or(ecrans.iter().find(|e| e.principal));
+        Ok(Source::ecran(e.map_or(Ecran::Numero(0), |e| Ecran::Nom(e.nom.clone()))))
+    }
+
+    fn couper(&mut self) {
+        if let Some(e) = self.en_cours.take() {
+            drop(e.capture);
+            let _ = e.direct.arreter();
+            self.prochain = Instant::now() + Duration::from_millis(300);
+        }
+    }
+
+    fn rendre_ecran(&mut self) {
+        self.ecran = None;
+        self.commun.virtuel.lock().unwrap().clear();
+    }
+
+    fn montrer(&mut self, v: Vue, message: String) {
+        let neuf = Some((v, message));
+        if self.montre == neuf {
+            return;
+        }
+        self.montre = neuf;
+        let message = self.montre.as_ref().unwrap().1.clone();
+        let (icone, texte) = match v {
+            Vue::Attente | Vue::Verification | Vue::NonGere => (Icone::Grise, "TI-SCREEN-TURBO"),
+            Vue::Prete => (Icone::Prete, "Prête"),
+            Vue::Installation => (Icone::Prete, "Installation…"),
+            Vue::Direct => (Icone::Direct, "En direct"),
+            Vue::Pause | Vue::Verrouille => (Icone::Pause, "En pause"),
+            _ => (Icone::Point, "À faire"),
+        };
+        tray::montrer(icone, texte);
+        let etapes = self.connue.as_ref().map_or(&[][..], |(_, v)| v.etapes());
+        (self.dire)(Nouvelle::Vue(v, message, etapes));
+    }
+
+    /// Une seule fois par sujet, et seulement si la fenetre est fermee.
+    fn signaler(&self, sujet: &str, texte: &str) {
+        if self.commun.visible.load(Ordering::Relaxed) {
+            return;
+        }
+        let mut p = self.commun.prefs.lock().unwrap();
+        if !p.signales.iter().any(|s| s == sujet) {
+            p.signales.push(sujet.into());
+            p.ecrire();
+            tray::notifier(texte);
+        }
+    }
+}
