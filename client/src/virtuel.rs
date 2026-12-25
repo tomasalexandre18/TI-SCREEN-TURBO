@@ -1,7 +1,7 @@
 //! Ecran virtuel : le pilote Parsec (deja signe) le cree, et l'enleve des que ce programme ne le demande plus.
 use crate::erreur::Erreur;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 use windows::Win32::Devices::DeviceAndDriverInstallation::*;
 use windows::Win32::Devices::Display::*;
@@ -9,7 +9,7 @@ use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::IO::{DeviceIoControl, GetOverlappedResultEx, OVERLAPPED};
-use windows::Win32::System::Threading::CreateEventW;
+use windows::Win32::System::Threading::{CreateEventW, GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_TIME_CRITICAL};
 use windows::Win32::UI::WindowsAndMessaging::{CURSOR_SHOWING, CURSORINFO, EDD_GET_DEVICE_INTERFACE_NAME, GetCursorInfo};
 use windows::core::{GUID, PCWSTR};
 
@@ -86,6 +86,7 @@ pub struct EcranVirtuel {
     pilote: Arc<Pilote>,
     numero: u32,
     fini: Arc<AtomicBool>,
+    silence: Arc<AtomicU32>,
     /// \\.\DISPLAYn
     pub nom: String,
     /// echelle obtenue, en % : Windows refuse les grandes sur les petits ecrans
@@ -103,15 +104,22 @@ impl EcranVirtuel {
         let deja = ecrans_parsec();
         let numero = pilote.demander(AJOUTER, &[])?;
         let fini = Arc::new(AtomicBool::new(false));
-        let (p, f) = (pilote.clone(), fini.clone());
+        let silence = Arc::new(AtomicU32::new(0));
+        let (p, f, s) = (pilote.clone(), fini.clone(), silence.clone());
         // sans nouvelle pendant 100 ms, le pilote enleve l'ecran : rien ne traine si ce programme est tue
         std::thread::spawn(move || {
+            // un PC charge (deverrouillage, jeu) ne doit pas nous faire rater le delai
+            let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL) };
+            let mut dernier = Instant::now();
             while !f.load(Ordering::Relaxed) {
-                let _ = p.demander(GARDER, &[]);
-                std::thread::sleep(Duration::from_millis(40));
+                if p.demander(GARDER, &[]).is_ok() {
+                    s.fetch_max(dernier.elapsed().as_millis() as u32, Ordering::Relaxed);
+                    dernier = Instant::now();
+                }
+                std::thread::sleep(Duration::from_millis(20));
             }
         });
-        let mut e = Self { pilote, numero, fini, nom: String::new(), echelle: None };
+        let mut e = Self { pilote, numero, fini, silence, nom: String::new(), echelle: None };
         let debut = Instant::now();
         let mut etendu = false;
         while e.nom.is_empty() {
@@ -187,6 +195,16 @@ impl EcranVirtuel {
                 DisplayConfigGetDeviceInfo(&mut n.header) == 0 && texte(&n.viewGdiDeviceName) == self.nom
             })
         }
+    }
+
+    /// Faux si le pilote ou Windows l'a enleve sans qu'on le demande.
+    pub fn present(&self) -> bool {
+        ecrans_parsec().contains(&self.nom)
+    }
+
+    /// Plus long moment sans nouvelles donnees au pilote, en ms : il enleve l'ecran vers 100.
+    pub fn silence(&self) -> u32 {
+        self.silence.load(Ordering::Relaxed)
     }
 
     pub fn souris(&self) -> Souris {

@@ -1,6 +1,6 @@
 //! Tout ce qui se passe sans la fenetre : surveiller le branchement, verifier, installer, afficher.
 use crate::kit::{self, Etat, Verdict};
-use crate::prefs::{Prefs, VIRTUEL};
+use crate::prefs::{Prefs, VIRTUEL, noter};
 use crate::tray::{self, Icone};
 use crate::Vue;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -60,6 +60,8 @@ pub struct Service {
     montre: Option<(Vue, String)>,
     en_cours: Option<EnCours>,
     ecran: Option<EcranVirtuel>,
+    /// disparitions recentes de l'ecran virtuel
+    pertes: Vec<Instant>,
     /// prochaine verification du port pendant l'affichage
     controle: Instant,
     /// calculatrice en mode normal, deja verifiee
@@ -76,7 +78,7 @@ pub struct Service {
 impl Service {
     pub fn new(commun: Arc<Commun>, dire: Dire) -> Self {
         let t = Instant::now();
-        Self { commun, dire, montre: None, en_cours: None, ecran: None, controle: t, connue: None, refus: 0, prochain: t, titurbo_la: false, ancienne: false, arretee: false, verrou: false, erreur: None }
+        Self { commun, dire, montre: None, en_cours: None, ecran: None, pertes: vec![], controle: t, connue: None, refus: 0, prochain: t, titurbo_la: false, ancienne: false, arretee: false, verrou: false, erreur: None }
     }
 
     /// Jusqu'a [`Commande::Quitter`]. Au retour, l'USB et l'ecran virtuel sont rendus.
@@ -100,7 +102,12 @@ impl Service {
             Commande::Arreter => self.arretee = true,
             Commande::Demarrer => self.demarrer(),
             Commande::Basculer => if self.arretee { self.demarrer() } else { self.arretee = true },
-            Commande::Verrou(v) => self.verrou = v,
+            Commande::Verrou(v) => {
+                noter(if v { "PC verrouille" } else { "PC deverrouille" });
+                self.verrou = v;
+                // Windows remet d'abord ses propres ecrans en place
+                self.prochain = Instant::now() + Duration::from_millis(1500);
+            }
             Commande::Source => {
                 self.erreur = None;
                 if let Some(e) = &mut self.en_cours {
@@ -146,6 +153,7 @@ impl Service {
             // rebrancher relance
             self.arretee = false;
         } else if self.en_cours.is_some() {
+            self.surveiller_ecran();
             return;
         } else if self.arretee || self.verrou || self.ancienne || self.erreur.is_some() {
             // un ecran qu'on ne voit pas ne doit pas garder de fenetres
@@ -156,6 +164,22 @@ impl Service {
         }
         self.titurbo_la = la;
         if la { self.titurbo() } else { self.mode_normal() }
+    }
+
+    /// L'ecran virtuel peut etre enleve sans nous : on le refait, sauf s'il ne tient pas.
+    fn surveiller_ecran(&mut self) {
+        let Some(silence) = self.ecran.as_ref().filter(|e| !e.present()).map(|e| e.silence()) else { return };
+        noter(&format!("ecran virtuel disparu (plus long silence : {silence} ms)"));
+        self.pertes.retain(|t| t.elapsed() < Duration::from_secs(30));
+        self.pertes.push(Instant::now());
+        self.en_cours.as_mut().unwrap().capture = None;
+        self.rendre_ecran();
+        if self.pertes.len() > 3 {
+            self.couper();
+            self.erreur = Some("L'écran virtuel ne tient pas".into());
+        } else {
+            self.capturer();
+        }
     }
 
     /// Les evenements de l'affichage en cours, et sa fin.
@@ -172,8 +196,9 @@ impl Service {
         if e.direct.fini() {
             let e = self.en_cours.take().unwrap();
             drop(e.capture);
-            if let Err(Erreur::Version(_)) = e.direct.arreter() {
-                self.ancienne = true;
+            if let Err(e) = e.direct.arreter() {
+                noter(&format!("liaison finie : {e}"));
+                self.ancienne = matches!(e, Erreur::Version(_));
             }
             // TITURBO quitte, ou cable retire : laisser Windows s'en rendre compte
             self.prochain = Instant::now() + Duration::from_millis(800);
@@ -296,6 +321,7 @@ impl Service {
         match r {
             Ok(c) => self.en_cours.as_mut().unwrap().capture = Some(c),
             Err(e) => {
+                noter(&format!("capture : {e}"));
                 self.couper();
                 self.erreur = Some(e.to_string());
             }
@@ -308,6 +334,7 @@ impl Service {
             if self.ecran.is_none() {
                 // trois pixels Windows pour un pixel de la calculatrice
                 let v = EcranVirtuel::creer(960, 720, 150)?;
+                noter(&format!("ecran virtuel {} cree", v.nom));
                 *self.commun.virtuel.lock().unwrap() = v.nom.clone();
                 self.ecran = Some(v);
             }
@@ -327,7 +354,9 @@ impl Service {
     }
 
     fn rendre_ecran(&mut self) {
-        self.ecran = None;
+        if let Some(e) = self.ecran.take() {
+            noter(&format!("ecran virtuel {} rendu", e.nom));
+        }
         self.commun.virtuel.lock().unwrap().clear();
     }
 
@@ -338,6 +367,7 @@ impl Service {
         }
         self.montre = neuf;
         let message = self.montre.as_ref().unwrap().1.clone();
+        noter(&format!("{v:?} {message}"));
         let (icone, texte) = match v {
             Vue::Attente | Vue::Verification | Vue::NonGere => (Icone::Grise, "TI-SCREEN-TURBO"),
             Vue::Prete => (Icone::Prete, "Prête"),

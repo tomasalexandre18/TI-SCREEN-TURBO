@@ -30,6 +30,19 @@ pub fn dossier() -> PathBuf {
     d
 }
 
+/// Une ligne datee dans `journal.txt`, qui repart de zero au-dela de 200 Ko.
+pub fn noter(texte: &str) {
+    use std::io::Write;
+    let chemin = dossier().join("journal.txt");
+    if std::fs::metadata(&chemin).is_ok_and(|m| m.len() > 200_000) {
+        let _ = std::fs::remove_file(&chemin);
+    }
+    let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(chemin) {
+        let _ = writeln!(f, "{:02}/{:02} {:02}:{:02}:{:02}.{:03}  {texte}", t.wDay, t.wMonth, t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
+    }
+}
+
 impl Prefs {
     pub fn lire() -> Self {
         Self::depuis(&std::fs::read_to_string(dossier().join("reglages.txt")).unwrap_or_default())
