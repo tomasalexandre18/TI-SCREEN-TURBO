@@ -2,6 +2,7 @@
 #![windows_subsystem = "windows"]
 mod ecrans;
 mod kit;
+mod parsec;
 mod prefs;
 mod service;
 mod tray;
@@ -18,8 +19,12 @@ use ti_screen_turbo::{Image, Priorites};
 use tray::Signal;
 use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
 use windows::Win32::System::Threading::CreateMutexW;
-use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, SetForegroundWindow};
-use windows::core::w;
+use windows::Win32::UI::Shell::ShellExecuteW;
+use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, SW_SHOWNORMAL, SetForegroundWindow};
+use windows::core::{PCWSTR, w};
+
+/// la page de Texas Instruments : TI Connect CE apporte le pilote de la calculatrice
+const TI_CONNECT: PCWSTR = w!("https://education.ti.com/fr/software/details/en/13312F7CEC074A2DAFD7EE5646129839/swticonnectcesoftwareforwindows.html");
 
 slint::include_modules!();
 
@@ -116,6 +121,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let [a, dossier] = &args[..] && a == "--apercu" {
         return apercus(dossier.into());
     }
+    if let [a, fichier] = &args[..] && a == parsec::ORDRE {
+        std::process::exit(parsec::administrateur(fichier.as_ref()));
+    }
     let _seule = unsafe { CreateMutexW(None, false, w!("TI-SCREEN-TURBO")) };
     if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
         tray::reveiller();
@@ -187,6 +195,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
         let envoyer = |o: &Sender<Commande>, c: fn() -> Commande| { let o = o.clone(); move || { let _ = o.send(c()); } };
         app.on_installer(envoyer(&ordres, || Commande::Installer));
+        app.on_telecharger(|| {
+            let _ = unsafe { ShellExecuteW(None, w!("open"), TI_CONNECT, None, None, SW_SHOWNORMAL) };
+        });
         app.on_arreter(envoyer(&ordres, || Commande::Arreter));
         app.on_demarrer(envoyer(&ordres, || Commande::Demarrer));
         let c = commun.clone();
@@ -235,7 +246,7 @@ fn apercus(dossier: std::path::PathBuf) -> Result<(), Box<dyn std::error::Error>
     recevoir(&app, Nouvelle::Apercu(Arc::new(Mutex::new(Some(Image::dessiner(|x, y| ti_screen_turbo::couleur((x * 255 / 319) as u8, (y * 255 / 239) as u8, 140)))))));
     let etapes: &[&str] = &["prgm", "A", "entrer", "→", "TITURBO", "entrer"];
     let mut vues: Vec<(&str, Page, Vue, &str)> = vec![("source", Page::Source, Vue::Direct, ""), ("reglages", Page::Reglages, Vue::Direct, "")];
-    for (n, v, m) in [("attente", Vue::Attente, ""), ("pilote", Vue::Pilote, "Installe TI Connect CE"), ("installer", Vue::Installer, ""), ("remplacer", Vue::Remplacer, "arTIfiCE s'installe sous ce nom"),
+    for (n, v, m) in [("attente", Vue::Attente, ""), ("pilote", Vue::Pilote, "Installe TI Connect CE"), ("pilote-ecran", Vue::PiloteEcran, ""), ("installation-ecran", Vue::InstallationEcran, ""), ("installer", Vue::Installer, ""), ("remplacer", Vue::Remplacer, "arTIfiCE s'installe sous ce nom"),
         ("installation", Vue::Installation, ""), ("echec", Vue::Echec, "La calculatrice a été débranchée"), ("prete", Vue::Prete, ""), ("direct", Vue::Direct, ""), ("arretee", Vue::Arretee, "")] {
         vues.push((n, Page::Accueil, v, m));
     }

@@ -226,6 +226,10 @@ impl Drop for EcranVirtuel {
     }
 }
 
+pub(crate) fn pilote_en_marche() -> bool {
+    Pilote::ouvrir().is_ok()
+}
+
 /// Ecrans actifs crees par le pilote.
 fn ecrans_parsec() -> Vec<String> {
     let neuf = || DISPLAY_DEVICEW { cb: size_of::<DISPLAY_DEVICEW>() as u32, ..Default::default() };

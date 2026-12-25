@@ -1,5 +1,6 @@
 //! Ce qu'il faut sur la calculatrice, et comment l'y mettre.
 use crate::prefs;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use ti_gestion::{Artifice, Calculatrice, Erreur, Fichier, Infos, Presence};
 use windows::Win32::Security::Cryptography::{BCRYPT_SHA256_ALG_HANDLE, BCryptHash};
@@ -97,18 +98,23 @@ pub fn verifier(ti: &mut Calculatrice) -> Result<Verdict, Erreur> {
     Ok(v)
 }
 
-/// Garde une copie : un seul telechargement par PC.
-fn artifice() -> Result<Vec<Fichier>, String> {
-    let chemin = prefs::dossier().join("arTIfiCE_v2.1.8xp");
-    let lire = || std::fs::read(&chemin).ok().filter(|d| sha256(d) == ARTIFICE_FICHIER);
-    let d = match lire() {
-        Some(d) => d,
-        None => {
-            let r = unsafe { URLDownloadToFileW(None, &HSTRING::from(ARTIFICE), &HSTRING::from(chemin.as_path()), 0, None) };
-            r.map_err(|_| "Téléchargement d'arTIfiCE impossible")?;
-            lire().ok_or("Le fichier d'arTIfiCE reçu n'est pas le bon")?
+/// Garde une copie : un seul telechargement par PC. Rend un fichier dont l'empreinte est la bonne.
+pub fn telecharger(adresse: &str, empreinte: &str) -> Result<PathBuf, String> {
+    let chemin = prefs::dossier().join(adresse.rsplit('/').next().unwrap());
+    let bon = || std::fs::read(&chemin).is_ok_and(|d| sha256(&d) == empreinte);
+    if !bon() {
+        let r = unsafe { URLDownloadToFileW(None, &HSTRING::from(adresse), &HSTRING::from(chemin.as_path()), 0, None) };
+        r.map_err(|_| "Téléchargement impossible")?;
+        if !bon() {
+            let _ = std::fs::remove_file(&chemin);
+            return Err("Le fichier reçu n'est pas le bon".into());
         }
-    };
+    }
+    Ok(chemin)
+}
+
+fn artifice() -> Result<Vec<Fichier>, String> {
+    let d = std::fs::read(telecharger(ARTIFICE, ARTIFICE_FICHIER)?).map_err(|e| e.to_string())?;
     Fichier::lire(&d).map_err(|e| e.to_string())
 }
 

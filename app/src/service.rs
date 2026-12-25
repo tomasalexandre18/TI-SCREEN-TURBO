@@ -1,5 +1,6 @@
 //! Tout ce qui se passe sans la fenetre : surveiller le branchement, verifier, installer, afficher.
 use crate::kit::{self, Etat, Verdict};
+use crate::parsec::{self, TAILLE};
 use crate::prefs::{Prefs, VIRTUEL, noter};
 use crate::tray::{self, Icone};
 use crate::Vue;
@@ -101,6 +102,7 @@ impl Service {
 
     fn obeir(&mut self, c: Commande) {
         match c {
+            Commande::Installer if matches!(self.montre, Some((Vue::PiloteEcran, _))) => self.installer_ecran(),
             Commande::Installer => self.installer(),
             Commande::Arreter => self.arretee = true,
             Commande::Demarrer => self.demarrer(),
@@ -119,7 +121,9 @@ impl Service {
                 if self.commun.prefs.lock().unwrap().source != VIRTUEL {
                     self.rendre_ecran();
                 }
-                if self.en_cours.is_some() {
+                if self.sans_parsec() {
+                    self.couper();
+                } else if self.en_cours.is_some() {
                     self.capturer();
                 }
             }
@@ -148,7 +152,7 @@ impl Service {
             return;
         }
         self.controle = Instant::now() + Duration::from_millis(500);
-        let la = ti_screen_turbo::port().is_some();
+        let la = ti_screen_turbo::port().is_some() && !parsec::simuler("sans-ti");
         if !la {
             // debranchee ou TITURBO quitte, meme si rien n'etait en train de partir : l'ecran virtuel ne doit pas rester
             self.couper();
@@ -221,14 +225,38 @@ impl Service {
             self.montrer(Vue::Arretee, String::new());
         } else if let Some(e) = self.erreur.clone() {
             self.montrer(Vue::Echec, e);
+        } else if self.sans_parsec() {
+            self.montrer(Vue::PiloteEcran, String::new());
+            self.signaler("pilote-ecran", "Le pilote d'écran virtuel manque");
         } else if Instant::now() >= self.prochain {
             self.lancer();
         }
     }
 
+    /// L'ecran virtuel est demande, mais son pilote n'est pas pret.
+    fn sans_parsec(&self) -> bool {
+        self.ecran.is_none() && self.commun.prefs.lock().unwrap().source == VIRTUEL && !parsec::pret()
+    }
+
+    fn installer_ecran(&mut self) {
+        self.montrer(Vue::InstallationEcran, String::new());
+        self.commun.annuler.store(false, Ordering::Relaxed);
+        match parsec::installer(&self.commun.annuler) {
+            Ok(oui) => noter(if oui { "pilote d'ecran virtuel installe" } else { "installation refusee ou coupee" }),
+            Err(e) => {
+                noter(&format!("pilote d'ecran virtuel : {e}"));
+                self.erreur = Some(e);
+            }
+        }
+        self.prochain = Instant::now();
+    }
+
     fn mode_normal(&mut self) {
         self.ancienne = false;
-        let branchement = ti_gestion::chercher();
+        let mut branchement = ti_gestion::chercher();
+        if parsec::simuler("sans-ti") {
+            branchement = Branchement::SansPilote;
+        }
         if !matches!(branchement, Branchement::SansPilote) {
             self.sans_pilote = None;
         }
@@ -345,7 +373,7 @@ impl Service {
         if voulue == VIRTUEL {
             if self.ecran.is_none() {
                 // trois pixels Windows pour un pixel de la calculatrice
-                let v = EcranVirtuel::creer(960, 720, 150)?;
+                let v = EcranVirtuel::creer(TAILLE.0, TAILLE.1, 150)?;
                 noter(&format!("ecran virtuel {} cree", v.nom));
                 *self.commun.virtuel.lock().unwrap() = v.nom.clone();
                 self.ecran = Some(v);
@@ -383,7 +411,7 @@ impl Service {
         let (icone, texte) = match v {
             Vue::Attente | Vue::Verification | Vue::NonGere => (Icone::Grise, "TI-SCREEN-TURBO"),
             Vue::Prete => (Icone::Prete, "Prête"),
-            Vue::Installation => (Icone::Prete, "Installation…"),
+            Vue::Installation | Vue::InstallationEcran => (Icone::Prete, "Installation…"),
             Vue::Direct => (Icone::Direct, "En direct"),
             Vue::Arretee | Vue::Verrouille => (Icone::Arretee, "Arrêtée"),
             _ => (Icone::Point, "À faire"),

@@ -1,6 +1,6 @@
 import { Button, CheckBox, ComboBox, Palette, ProgressIndicator, Slider } from "std-widgets.slint";
 
-export enum Vue { attente, pilote, verification, installer, mettre-a-jour, ancienne, remplacer, installation, echec, non-gere, prete, direct, arretee, verrouille }
+export enum Vue { attente, pilote, pilote-ecran, installation-ecran, verification, installer, mettre-a-jour, ancienne, remplacer, installation, echec, non-gere, prete, direct, arretee, verrouille }
 export enum Page { accueil, source, reglages }
 
 export struct Source { nom: string, taille: string }
@@ -138,6 +138,7 @@ export component App inherits Window {
     callback montrer(int);
     callback priorites(int, int, int);
     callback installer();
+    callback telecharger();
     callback annuler();
     callback arreter();
     callback demarrer();
@@ -200,11 +201,12 @@ export component App inherits Window {
                     Titre {
                         text: vue == Vue.attente ? "Branche la calculatrice"
                             : vue == Vue.pilote ? "Le pilote TI manque"
+                            : vue == Vue.pilote-ecran ? "Le pilote d'écran virtuel manque"
                             : vue == Vue.verification ? "Vérification…"
                             : vue == Vue.installer ? "TITURBO n'est pas installé"
                             : vue == Vue.mettre-a-jour || vue == Vue.ancienne ? "TITURBO n'est pas à jour"
                             : vue == Vue.remplacer ? "Remplacer le programme A ?"
-                            : vue == Vue.installation ? "Installation…"
+                            : vue == Vue.installation || vue == Vue.installation-ecran ? "Installation…"
                             : vue == Vue.echec ? "Ça n'a pas marché"
                             : vue == Vue.non-gere ? "Version pas encore gérée"
                             : vue == Vue.prete ? "Ouvre TITURBO"
@@ -212,6 +214,7 @@ export component App inherits Window {
                             : "Image arrêtée";
                     }
                     if vue == Vue.installation: ProgressIndicator { progress: progression; }
+                    if vue == Vue.installation-ecran: ProgressIndicator { indeterminate: true; }
                     if vue == Vue.prete: HorizontalLayout {
                         alignment: start;
                         spacing: 8px;
@@ -257,13 +260,16 @@ export component App inherits Window {
                 padding-left: 24px;
                 padding-right: 24px;
                 spacing: 12px;
-                if page == Page.accueil && vue != Vue.installation: Button { text: "Réglages"; clicked => { root.page = Page.reglages; } }
+                if page == Page.accueil && vue != Vue.installation && vue != Vue.installation-ecran: Button { text: "Réglages"; clicked => { root.page = Page.reglages; } }
                 if page == Page.reglages: Button { text: "Quitter"; clicked => { quitter(); } }
                 Rectangle { horizontal-stretch: 1; }
                 if page == Page.accueil && vue == Vue.direct: Text { text: cadence + " images/s"; vertical-alignment: center; }
                 if page == Page.accueil && vue == Vue.direct: Button { text: "Arrêter"; clicked => { arreter(); } }
                 if page == Page.accueil && vue == Vue.arretee: Button { text: "Démarrer"; primary: true; clicked => { demarrer(); } }
                 if page == Page.accueil && vue == Vue.installer: Button { text: "Installer"; primary: true; clicked => { installer(); } }
+                if page == Page.accueil && vue == Vue.pilote: Button { text: "Télécharger"; primary: true; clicked => { telecharger(); } }
+                if page == Page.accueil && vue == Vue.pilote-ecran: Button { text: "Autre écran"; clicked => { root.choisie = root.source; root.ouvrir-sources(); root.page = Page.source; } }
+                if page == Page.accueil && vue == Vue.pilote-ecran: Button { text: "Installer"; primary: true; clicked => { installer(); } }
                 if page == Page.accueil && vue == Vue.mettre-a-jour: Button { text: "Mettre à jour"; primary: true; clicked => { installer(); } }
                 if page == Page.accueil && vue == Vue.remplacer: Button { text: "Remplacer"; primary: true; clicked => { installer(); } }
                 if page == Page.accueil && vue == Vue.echec: Button { text: "Réessayer"; primary: true; clicked => { demarrer(); } }

@@ -40,6 +40,7 @@ pub mod codec;
 #[doc(hidden)]
 pub mod hasard;
 pub mod image;
+pub mod pilote;
 pub mod virtuel;
 
 pub use capture::Capture;
