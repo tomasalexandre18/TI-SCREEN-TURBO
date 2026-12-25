@@ -7,7 +7,8 @@ ici = os.path.dirname(os.path.abspath(__file__))
 TOUT = ''.join(map(chr, range(32, 127))) + 'ÀÇÉÈÊàâçèéêîïôùû'
 # les grandes tailles n'ont que les lettres dont l'accueil se sert
 POLICES = [('TITRE', 'Bold', 32, 'TI-SCREENturbo '),
-           ('ETAT', 'Bold', 21, "Brancheleâb USCPdéctLpmonéiraidxgsut'"),
+           ('ETAT', 'Bold', 21, "Brancheleâb USCPdéctLpmonéiraidxgsut'"
+            'Plug in the USB cable PC connected Session ended The PC is not responding Cable unplugged USB unavailable'),
            ('TEXTE', 'Regular', 16, TOUT)]
 
 with open(os.path.join(ici, 'src/polices.h'), 'w', newline='\n', encoding='utf-8') as f:

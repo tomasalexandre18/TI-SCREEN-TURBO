@@ -1,6 +1,6 @@
 NAME = TITURBO
 ICON = logo.png
-DESCRIPTION = "Ecran secondaire pour PC, 16 bits"
+DESCRIPTION = "PC second screen, 16-bit color"
 COMPRESSED = NO
 CFLAGS = -Wall -Wextra -Oz
 CXXFLAGS = -Wall -Wextra -Oz

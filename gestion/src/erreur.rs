@@ -24,14 +24,14 @@ pub enum Erreur {
 impl fmt::Display for Erreur {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
-            Self::Absente => write!(f, "calculatrice absente"),
-            Self::Prise => write!(f, "calculatrice prise par un autre programme"),
-            Self::Muette => write!(f, "la calculatrice ne repond pas"),
-            Self::Refus(c) => write!(f, "refus de la calculatrice (code {c:04X})"),
-            Self::Pleine(d, l) => write!(f, "memoire pleine : {d} octets a envoyer, {l} libres"),
-            Self::Protocole(m) => write!(f, "reponse inattendue : {m}"),
-            Self::Windows(c) => write!(f, "erreur Windows {c}"),
-            Self::Fichier(m) => write!(f, "fichier illisible : {m}"),
+            Self::Absente => write!(f, "calculator missing"),
+            Self::Prise => write!(f, "calculator in use by another program"),
+            Self::Muette => write!(f, "The calculator is not responding"),
+            Self::Refus(c) => write!(f, "The calculator refused (code {c:04X})"),
+            Self::Pleine(d, l) => write!(f, "memory full: {d} bytes to send, {l} free"),
+            Self::Protocole(m) => write!(f, "Unexpected answer: {m}"),
+            Self::Windows(c) => write!(f, "Windows error {c}"),
+            Self::Fichier(m) => write!(f, "Unreadable file: {m}"),
         }
     }
 }

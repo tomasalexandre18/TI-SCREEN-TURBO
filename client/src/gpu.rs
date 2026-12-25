@@ -159,7 +159,7 @@ impl Capture {
             };
             W::Ok(Self { reducteur, copie, sens, premiere: true })
         })()
-        .map_err(|e| format!("capture impossible : {e}"))
+        .map_err(|e| format!("Screen capture failed: {e}"))
     }
 
     /// Image suivante, 320 colonnes de 240 pixels.
@@ -199,7 +199,7 @@ fn trouver(ecran: &Ecran) -> Result<(IDXGIAdapter1, IDXGIOutput), String> {
             }
         }
     }
-    Err(format!("ecran introuvable, disponibles : {}", vus.join(", ")))
+    Err(format!("Screen not found, available: {}", vus.join(", ")))
 }
 
 #[cfg(test)]

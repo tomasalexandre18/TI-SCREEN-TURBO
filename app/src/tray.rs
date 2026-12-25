@@ -7,7 +7,9 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::RemoteDesktop::*;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{PCWSTR, w};
+use windows::core::{HSTRING, PCWSTR, w};
+
+use crate::langue::t;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Icone {
@@ -178,14 +180,14 @@ fn dessiner(i: Icone) -> Option<HICON> {
 unsafe fn menu(h: HWND) -> Option<Signal> {
     unsafe {
         let m = CreatePopupMenu().ok()?;
-        let _ = AppendMenuW(m, MF_STRING, 1, w!("Ouvrir"));
+        let _ = AppendMenuW(m, MF_STRING, 1, &HSTRING::from(t("Open")));
         match ETAT.lock().unwrap().0 {
-            Icone::Direct => { let _ = AppendMenuW(m, MF_STRING, 2, w!("Arrêter")); }
-            Icone::Arretee => { let _ = AppendMenuW(m, MF_STRING, 2, w!("Démarrer")); }
+            Icone::Direct => { let _ = AppendMenuW(m, MF_STRING, 2, &HSTRING::from(t("Stop"))); }
+            Icone::Arretee => { let _ = AppendMenuW(m, MF_STRING, 2, &HSTRING::from(t("Start"))); }
             _ => {}
         }
         let _ = AppendMenuW(m, MF_SEPARATOR, 0, None);
-        let _ = AppendMenuW(m, MF_STRING, 3, w!("Quitter"));
+        let _ = AppendMenuW(m, MF_STRING, 3, &HSTRING::from(t("Quit")));
         let _ = SetMenuDefaultItem(m, 1, 0);
         let mut p = POINT::default();
         let _ = GetCursorPos(&mut p);

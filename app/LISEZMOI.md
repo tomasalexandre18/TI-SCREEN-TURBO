@@ -10,7 +10,7 @@
 | `src/tray.rs` | icône, menu, notifications, verrouillage du PC |
 | `src/prefs.rs` | réglages (`%LOCALAPPDATA%\TI-SCREEN-TURBO`), démarrage avec Windows |
 
-- `--apercu DOSSIER` : une image de chaque écran, sans calculatrice.
+- `--apercu DOSSIER LANGUE` : une image de chaque écran, sans calculatrice.
 - `fichiers/clibs.8xg` : bibliothèques C de la CE (https://github.com/CE-Programming/toolchain).
 - Compilé pour ce processeur (`.cargo/config.toml`) : à changer avant de donner l'exe à quelqu'un.
 - `%LOCALAPPDATA%\TI-SCREEN-TURBO\journal.txt` : ce que l'app a fait, avec l'heure.
@@ -24,3 +24,11 @@
 | Mode normal (TI) | l'app, bouton « Installer » : pilote WinUSB signé par TI, pris dans l'installateur officiel de TI Connect CE ; sinon lien vers le site de TI |
 
 Essais, version de développement seulement (lente) : `TI_SIMULER=sans-parsec` ou `sans-ti`.
+
+## Langues
+
+Le code est en anglais. Chaque autre langue est un fichier `langues/CODE/LC_MESSAGES/ti-screen-turbo-app.po` (Poedit sait l'ouvrir).
+Pour en ajouter une : copier le dossier `fr`, changer `Language` et `X-Language-Name`, traduire. Elle apparaît toute seule dans les réglages,
+et `cargo test` dit ce qui manque.
+
+TITURBO suit le modèle : français sur TI-83 Premium CE et 82 Advanced, anglais ailleurs (`LANGUES` dans `calculatrice/src/accueil.c`).

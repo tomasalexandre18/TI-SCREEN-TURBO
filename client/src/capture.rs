@@ -45,7 +45,7 @@ impl Capture {
         // la carte graphique s'utilise depuis le fil qui l'a ouverte
         let fil = std::thread::spawn(move || suivre(&reglages, &a, pret, sur_image));
         let c = Self { arret, fil: Some(fil) };
-        resultat.recv().unwrap_or_else(|_| Err("la capture n'a pas demarre".into())).map_err(Erreur::Capture)?;
+        resultat.recv().unwrap_or_else(|_| Err("Screen capture did not start".into())).map_err(Erreur::Capture)?;
         Ok(c)
     }
 }

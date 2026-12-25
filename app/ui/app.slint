@@ -53,7 +53,7 @@ component Curseur inherits HorizontalLayout {
     in property <int> valeur;
     callback change(int);
     spacing: 10px;
-    Text { text: nom; width: 66px; vertical-alignment: center; }
+    Text { text: nom; width: 82px; vertical-alignment: center; }
     Slider {
         accessible-label: nom;
         horizontal-stretch: 1;
@@ -152,6 +152,8 @@ export component App inherits Window {
     in property <bool> avec-windows;
     in property <bool> au-branchement: true;
     in property <int> touches;
+    in property <[string]> langues;
+    in property <int> langue;
     property <int> choisie;
 
     callback ouvrir-sources();
@@ -165,6 +167,7 @@ export component App inherits Window {
     callback changer-windows(bool);
     callback changer-branchement(bool);
     callback changer-touches(int);
+    callback changer-langue(int);
     callback quitter();
 
     pure function est(l: int, f: int, n: int) -> bool { latence == l && fluidite == f && nettete == n }
@@ -181,7 +184,7 @@ export component App inherits Window {
                     Rectangle {
                         width: 320px; height: 240px;
                         background: black;
-                        Image { source: apercu; width: 100%; height: 100%; accessible-label: "Image envoyée"; }
+                        Image { source: apercu; width: 100%; height: 100%; accessible-label: @tr("Image sent"); }
                     }
                 }
                 VerticalLayout {
@@ -189,20 +192,20 @@ export component App inherits Window {
                     spacing: 16px;
                     horizontal-stretch: 1;
                     Button {
-                        text: source >= 0 && source < sources.length ? sources[source].nom : "Écran";
+                        text: source >= 0 && source < sources.length ? sources[source].nom : @tr("Screen");
                         clicked => { root.choisie = root.source; root.ouvrir-sources(); root.page = Page.source; }
                     }
                     HorizontalLayout {
                         spacing: 8px;
-                        Button { text: "Réactif"; primary: est(10, 10, 4); horizontal-stretch: 1; clicked => { priorites(10, 10, 4); } }
-                        Button { text: "Fluide"; primary: est(0, 10, 5); horizontal-stretch: 1; clicked => { priorites(0, 10, 5); } }
-                        Button { text: "Net"; primary: est(0, 3, 10); horizontal-stretch: 1; clicked => { priorites(0, 3, 10); } }
+                        Button { text: @tr("Responsive"); primary: est(10, 10, 4); horizontal-stretch: 1; clicked => { priorites(10, 10, 4); } }
+                        Button { text: @tr("Smooth"); primary: est(0, 10, 5); horizontal-stretch: 1; clicked => { priorites(0, 10, 5); } }
+                        Button { text: @tr("Sharp"); primary: est(0, 3, 10); horizontal-stretch: 1; clicked => { priorites(0, 3, 10); } }
                     }
                     VerticalLayout {
                         spacing: 8px;
-                        Curseur { nom: "Latence"; valeur: latence; change(v) => { priorites(v, fluidite, nettete); } }
-                        Curseur { nom: "Fluidité"; valeur: fluidite; change(v) => { priorites(latence, v, nettete); } }
-                        Curseur { nom: "Netteté"; valeur: nettete; change(v) => { priorites(latence, fluidite, v); } }
+                        Curseur { nom: @tr("Latency"); valeur: latence; change(v) => { priorites(v, fluidite, nettete); } }
+                        Curseur { nom: @tr("Smoothness"); valeur: fluidite; change(v) => { priorites(latence, v, nettete); } }
+                        Curseur { nom: @tr("Sharpness"); valeur: nettete; change(v) => { priorites(latence, fluidite, v); } }
                     }
                 }
             }
@@ -219,19 +222,19 @@ export component App inherits Window {
                     spacing: 20px;
                     horizontal-stretch: 1;
                     Titre {
-                        text: vue == Vue.attente ? "Branche la calculatrice"
-                            : vue == Vue.pilote ? "Pilote TI absent"
-                            : vue == Vue.pilote-ecran ? "Le pilote d'écran virtuel manque"
-                            : vue == Vue.verification ? (message == "" ? "Vérification…" : "Calculatrice occupée")
-                            : vue == Vue.installer ? "TITURBO n'est pas installé"
-                            : vue == Vue.mettre-a-jour || vue == Vue.ancienne ? "TITURBO n'est pas à jour"
-                            : vue == Vue.remplacer ? "Remplacer le programme A ?"
-                            : vue == Vue.installation || vue == Vue.installation-ecran ? "Installation…"
-                            : vue == Vue.echec ? "Ça n'a pas marché"
-                            : vue == Vue.non-gere ? "Version pas encore gérée"
-                            : vue == Vue.prete ? "Ouvre TITURBO"
-                            : vue == Vue.verrouille ? "PC verrouillé"
-                            : "Image arrêtée";
+                        text: vue == Vue.attente ? @tr("Plug in the calculator")
+                            : vue == Vue.pilote ? @tr("TI driver missing")
+                            : vue == Vue.pilote-ecran ? @tr("Virtual screen driver missing")
+                            : vue == Vue.verification ? (message == "" ? @tr("Checking…") : @tr("Calculator busy"))
+                            : vue == Vue.installer ? @tr("TITURBO is not installed")
+                            : vue == Vue.mettre-a-jour || vue == Vue.ancienne ? @tr("TITURBO is out of date")
+                            : vue == Vue.remplacer ? @tr("Replace program A?")
+                            : vue == Vue.installation || vue == Vue.installation-ecran ? @tr("Installing…")
+                            : vue == Vue.echec ? @tr("Something went wrong")
+                            : vue == Vue.non-gere ? @tr("Version not supported yet")
+                            : vue == Vue.prete ? @tr("Open TITURBO")
+                            : vue == Vue.verrouille ? @tr("PC locked")
+                            : @tr("Stopped");
                     }
                     if vue == Vue.installation: ProgressIndicator { progress: progression; }
                     if vue == Vue.installation-ecran: ProgressIndicator { indeterminate: true; }
@@ -243,12 +246,12 @@ export component App inherits Window {
                     if vue == Vue.pilote: HorizontalLayout {
                         alignment: start;
                         spacing: 16px;
-                        Cas { question: "TITURBO déjà installé"; reponse: "Ouvre-le, c'est tout"; }
+                        Cas { question: @tr("TITURBO already installed"); reponse: @tr("Just open it"); }
                         Cas {
-                            question: "Première fois";
-                            reponse: message == "" ? "Installe le pilote" : "Installe TI Connect CE";
+                            question: @tr("First time");
+                            reponse: message == "" ? @tr("Install the driver") : @tr("Install TI Connect CE");
                             Button {
-                                text: message == "" ? "Installer" : "Télécharger";
+                                text: message == "" ? @tr("Install") : @tr("Download");
                                 primary: true;
                                 clicked => { if message == "" { installer(); } else { telecharger(); } }
                             }
@@ -278,9 +281,10 @@ export component App inherits Window {
                 VerticalLayout {
                     alignment: center;
                     horizontal-stretch: 1;
-                    Option { nom: "Ouvrir avec Windows"; CheckBox { accessible-label: "Ouvrir avec Windows"; checked: avec-windows; toggled => { changer-windows(self.checked); } } }
-                    Option { nom: "Démarrer au branchement"; CheckBox { accessible-label: "Démarrer au branchement"; checked: au-branchement; toggled => { changer-branchement(self.checked); } } }
-                    Option { nom: "Touches"; ComboBox { accessible-label: "Touches"; width: 170px; model: ["Rien", "Raccourcis", "Souris", "Jeu"]; current-index: touches; selected => { changer-touches(self.current-index); } } }
+                    Option { nom: @tr("Start with Windows"); CheckBox { accessible-label: @tr("Start with Windows"); checked: avec-windows; toggled => { changer-windows(self.checked); } } }
+                    Option { nom: @tr("Start when plugged in"); CheckBox { accessible-label: @tr("Start when plugged in"); checked: au-branchement; toggled => { changer-branchement(self.checked); } } }
+                    Option { nom: @tr("Keys"); ComboBox { accessible-label: @tr("Keys"); width: 170px; model: [@tr("None"), @tr("Shortcuts"), @tr("Mouse"), @tr("Game")]; current-index: touches; selected => { changer-touches(self.current-index); } } }
+                    Option { nom: @tr("Language"); ComboBox { accessible-label: @tr("Language"); width: 170px; model: langues; current-index: langue; selected => { changer-langue(self.current-index); } } }
                 }
             }
         }
@@ -294,22 +298,22 @@ export component App inherits Window {
                 padding-left: 24px;
                 padding-right: 24px;
                 spacing: 12px;
-                if page == Page.accueil && vue != Vue.installation && vue != Vue.installation-ecran: Button { text: "Réglages"; clicked => { root.page = Page.reglages; } }
-                if page == Page.reglages: Button { text: "Quitter"; clicked => { quitter(); } }
+                if page == Page.accueil && vue != Vue.installation && vue != Vue.installation-ecran: Button { text: @tr("Settings"); clicked => { root.page = Page.reglages; } }
+                if page == Page.reglages: Button { text: @tr("Quit"); clicked => { quitter(); } }
                 Rectangle { horizontal-stretch: 1; }
-                if page == Page.accueil && vue == Vue.direct: Text { text: cadence + " images/s"; vertical-alignment: center; }
-                if page == Page.accueil && vue == Vue.direct: Button { text: "Arrêter"; clicked => { arreter(); } }
-                if page == Page.accueil && vue == Vue.arretee: Button { text: "Démarrer"; primary: true; clicked => { demarrer(); } }
-                if page == Page.accueil && vue == Vue.installer: Button { text: "Installer"; primary: true; clicked => { installer(); } }
-                if page == Page.accueil && vue == Vue.pilote-ecran: Button { text: "Autre écran"; clicked => { root.choisie = root.source; root.ouvrir-sources(); root.page = Page.source; } }
-                if page == Page.accueil && vue == Vue.pilote-ecran: Button { text: "Installer"; primary: true; clicked => { installer(); } }
-                if page == Page.accueil && vue == Vue.mettre-a-jour: Button { text: "Mettre à jour"; primary: true; clicked => { installer(); } }
-                if page == Page.accueil && vue == Vue.remplacer: Button { text: "Remplacer"; primary: true; clicked => { installer(); } }
-                if page == Page.accueil && vue == Vue.echec: Button { text: "Réessayer"; primary: true; clicked => { demarrer(); } }
-                if page == Page.accueil && vue == Vue.installation: Button { text: "Annuler"; clicked => { annuler(); } }
-                if page == Page.source: Button { text: "Annuler"; clicked => { root.page = Page.accueil; } }
-                if page == Page.source: Button { text: "Montrer"; primary: true; clicked => { montrer(choisie); root.page = Page.accueil; } }
-                if page == Page.reglages: Button { text: "OK"; primary: true; clicked => { root.page = Page.accueil; } }
+                if page == Page.accueil && vue == Vue.direct: Text { text: @tr("{} fps", cadence); vertical-alignment: center; }
+                if page == Page.accueil && vue == Vue.direct: Button { text: @tr("Stop"); clicked => { arreter(); } }
+                if page == Page.accueil && vue == Vue.arretee: Button { text: @tr("Start"); primary: true; clicked => { demarrer(); } }
+                if page == Page.accueil && vue == Vue.installer: Button { text: @tr("Install"); primary: true; clicked => { installer(); } }
+                if page == Page.accueil && vue == Vue.pilote-ecran: Button { text: @tr("Other screen"); clicked => { root.choisie = root.source; root.ouvrir-sources(); root.page = Page.source; } }
+                if page == Page.accueil && vue == Vue.pilote-ecran: Button { text: @tr("Install"); primary: true; clicked => { installer(); } }
+                if page == Page.accueil && vue == Vue.mettre-a-jour: Button { text: @tr("Update"); primary: true; clicked => { installer(); } }
+                if page == Page.accueil && vue == Vue.remplacer: Button { text: @tr("Replace"); primary: true; clicked => { installer(); } }
+                if page == Page.accueil && vue == Vue.echec: Button { text: @tr("Retry"); primary: true; clicked => { demarrer(); } }
+                if page == Page.accueil && vue == Vue.installation: Button { text: @tr("Cancel"); clicked => { annuler(); } }
+                if page == Page.source: Button { text: @tr("Cancel"); clicked => { root.page = Page.accueil; } }
+                if page == Page.source: Button { text: @tr("Show"); primary: true; clicked => { montrer(choisie); root.page = Page.accueil; } }
+                if page == Page.reglages: Button { text: @tr("OK"); primary: true; clicked => { root.page = Page.accueil; } }
             }
         }
     }

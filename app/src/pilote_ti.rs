@@ -1,5 +1,6 @@
 //! Installe le pilote de TI seul : 13 Ko signes par TI, pris dans l'installateur officiel de TI Connect CE.
 use crate::parsec::{SANS_CONSOLE, copie_sure, elever};
+use crate::langue::{t, tf};
 use crate::{kit, prefs};
 use std::io::Write;
 use std::os::windows::process::CommandExt;
@@ -43,12 +44,12 @@ pub fn installer(arret: &AtomicBool, avance: impl Fn(f32)) -> Result<bool, Strin
     match elever(ORDRE, &dossier, arret)? {
         None => return Ok(false),
         Some(0) => {}
-        Some(code) => return Err(format!("Windows a refusé le pilote (code {code})")),
+        Some(code) => return Err(tf("Windows refused the driver (code {})", &[&code])),
     }
     let debut = Instant::now();
     while ti_gestion::chercher() == Branchement::SansPilote {
         if debut.elapsed().as_secs() > 15 {
-            return Err("Rebranche la calculatrice".into());
+            return Err(t("Plug the calculator back in").into());
         }
         std::thread::sleep(Duration::from_millis(250));
     }
@@ -63,11 +64,11 @@ fn preparer(dossier: &Path, arret: &AtomicBool, avance: &impl Fn(f32)) -> Result
             return Ok(false);
         }
         if std::fs::read(&msi).map_err(|e| e.to_string()).map(|d| kit::sha256(&d))? != EMPREINTE {
-            return Err("Le fichier reçu n'est pas le bon".into());
+            return Err(t("The downloaded file is not the expected one").into());
         }
-        extraire(&msi, &cab).map_err(|_| "Installateur de TI illisible")?;
+        extraire(&msi, &cab).map_err(|_| t("TI's installer could not be read"))?;
         let _ = outil("expand.exe").arg(&cab).arg("-F:tiehdusb_winusb.*").arg(dossier).status();
-        if bons(dossier) { Ok(true) } else { Err("Pilote introuvable chez TI".into()) }
+        if bons(dossier) { Ok(true) } else { Err(t("Driver not found in TI's installer").into()) }
     })();
     for f in [msi, cab] {
         let _ = std::fs::remove_file(f);
@@ -77,12 +78,12 @@ fn preparer(dossier: &Path, arret: &AtomicBool, avance: &impl Fn(f32)) -> Result
 
 /// Par le `curl` de Windows : on suit la taille du fichier, et on peut l'arreter.
 fn telecharger(msi: &PathBuf, arret: &AtomicBool, avance: &impl Fn(f32)) -> Result<bool, String> {
-    let rate = |_| "Téléchargement impossible".to_string();
+    let rate = |_| t("Download failed").to_string();
     let _ = std::fs::remove_file(msi);
     let mut c = outil("curl.exe").args(["-sfL", "--connect-timeout", "15", "--speed-limit", "1000", "--speed-time", "20", "-o"]).arg(msi).arg(ADRESSE).spawn().map_err(rate)?;
     loop {
         if let Some(s) = c.try_wait().map_err(rate)? {
-            return if s.success() { Ok(true) } else { Err("Téléchargement impossible".into()) };
+            return if s.success() { Ok(true) } else { Err(t("Download failed").into()) };
         }
         if arret.load(Ordering::Relaxed) {
             let _ = c.kill();

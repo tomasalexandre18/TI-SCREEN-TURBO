@@ -1,4 +1,5 @@
 //! Tout ce qui se passe sans la fenetre : surveiller le branchement, verifier, installer, afficher.
+use crate::langue::{libre, t};
 use crate::kit::{self, Etat, Verdict};
 use crate::parsec::{self, TAILLE};
 use crate::pilote_ti;
@@ -26,13 +27,14 @@ pub enum Commande {
     Source,
     Priorites,
     Touches,
+    Langue,
     Verrou(bool),
     Quitter,
 }
 
 /// Ce que la fenetre doit montrer.
 pub enum Nouvelle {
-    Vue(Vue, String, &'static [&'static str]),
+    Vue(Vue, String, Vec<&'static str>),
     Progression(f32),
     Cadence(i32),
     /// la derniere image a montrer : la fenetre la prend quand elle est prete, sans file d'attente
@@ -140,6 +142,8 @@ impl Service {
             }
             // la session USB dit si on veut les touches : il faut la rouvrir
             Commande::Touches => self.couper(),
+            // tout redire dans la nouvelle langue
+            Commande::Langue => if let Some((Vue::Direct, m)) = self.montre.take() { self.montrer(Vue::Direct, m) },
             Commande::Quitter => {}
         }
         if self.arretee || self.verrou {
@@ -189,7 +193,7 @@ impl Service {
         self.rendre_ecran();
         if self.pertes.len() > 3 {
             self.couper();
-            self.erreur = Some("L'écran virtuel ne tient pas".into());
+            self.erreur = Some(t("The virtual screen keeps disappearing").into());
         } else {
             self.capturer();
         }
@@ -225,15 +229,15 @@ impl Service {
         if self.verrou {
             self.montrer(Vue::Verrouille, String::new());
         } else if self.ancienne {
-            self.montrer(Vue::Ancienne, "Quitte-le sur la calculatrice".into());
-            self.signaler("ancienne", "TITURBO n'est pas à jour");
+            self.montrer(Vue::Ancienne, t("Close it on the calculator").into());
+            self.signaler("ancienne", t("TITURBO is out of date"));
         } else if self.arretee {
             self.montrer(Vue::Arretee, String::new());
         } else if let Some(e) = self.erreur.clone() {
             self.montrer(Vue::Echec, e);
         } else if self.sans_parsec() {
             self.montrer(Vue::PiloteEcran, String::new());
-            self.signaler("pilote-ecran", "Le pilote d'écran virtuel manque");
+            self.signaler("pilote-ecran", t("Virtual screen driver missing"));
         } else if Instant::now() >= self.prochain {
             self.lancer();
         }
@@ -292,7 +296,7 @@ impl Service {
                     return;
                 }
                 self.montrer(Vue::Pilote, self.sans_ti.clone());
-                self.signaler("pilote", "Ouvre TITURBO, ou installe le pilote TI");
+                self.signaler("pilote", t("Open TITURBO, or install the TI driver"));
                 return;
             }
             Branchement::Prete(c) => c,
@@ -304,7 +308,7 @@ impl Service {
             if Instant::now() < self.prochain {
                 return;
             }
-            self.montrer(Vue::Verification, if self.prise { "Ferme TI Connect CE".into() } else if self.refus > 1 { "Quitte le programme en cours".into() } else { String::new() });
+            self.montrer(Vue::Verification, if self.prise { t("Close TI Connect CE").into() } else if self.refus > 1 { t("Exit the running program").into() } else { String::new() });
             match ti_gestion::Calculatrice::ouvrir(&chemin).and_then(|mut ti| kit::verifier(&mut ti)) {
                 Ok(v) => (self.connue, self.refus, self.prise) = (Some((chemin, v)), 0, false),
                 // occupee, en examen, ou a peine branchee : sans insister
@@ -315,8 +319,8 @@ impl Service {
                     }
                     self.prise = prise;
                     if self.prise {
-                        self.montrer(Vue::Verification, "Ferme TI Connect CE".into());
-                        self.signaler("ti-connect", "Ferme TI Connect CE");
+                        self.montrer(Vue::Verification, t("Close TI Connect CE").into());
+                        self.signaler("ti-connect", t("Close TI Connect CE"));
                         self.prochain = Instant::now() + Duration::from_secs(1);
                         return;
                     }
@@ -332,15 +336,15 @@ impl Service {
             Etat::Complet => self.montrer(Vue::Prete, String::new()),
             Etat::Incomplet => {
                 self.montrer(Vue::Installer, String::new());
-                self.signaler(&format!("{numero}:installer"), "Installer TITURBO sur la calculatrice");
+                self.signaler(&format!("{numero}:installer"), t("Install TITURBO on the calculator"));
             }
             Etat::Ancien => {
                 self.montrer(Vue::MettreAJour, String::new());
-                self.signaler(&format!("{numero}:maj:{}", env!("CARGO_PKG_VERSION")), "Mettre à jour TITURBO");
+                self.signaler(&format!("{numero}:maj:{}", env!("CARGO_PKG_VERSION")), t("Update TITURBO"));
             }
             Etat::AutreA => {
-                self.montrer(Vue::Remplacer, "arTIfiCE s'installe sous ce nom".into());
-                self.signaler(&format!("{numero}:installer"), "Installer TITURBO sur la calculatrice");
+                self.montrer(Vue::Remplacer, t("arTIfiCE is installed under this name").into());
+                self.signaler(&format!("{numero}:installer"), t("Install TITURBO on the calculator"));
             }
             Etat::NonGere(m) => self.montrer(Vue::NonGere, m),
         }
@@ -353,7 +357,7 @@ impl Service {
         let dire = self.dire.clone();
         if let Err(e) = kit::installer(&chemin, &v, &self.commun.annuler, |p| dire(Nouvelle::Progression(p))) {
             if !self.commun.visible.load(Ordering::Relaxed) {
-                tray::notifier("L'installation n'a pas marché");
+                tray::notifier(t("Installation failed"));
             }
             self.erreur = Some(e);
         }
@@ -394,7 +398,7 @@ impl Service {
             Err(e) => {
                 noter(&format!("capture : {e}"));
                 self.couper();
-                self.erreur = Some(e.to_string());
+                self.erreur = Some(libre(&e.to_string()));
             }
         }
     }
@@ -441,14 +445,14 @@ impl Service {
         noter(&format!("{v:?} {message}"));
         let (icone, texte) = match v {
             Vue::Attente | Vue::Verification | Vue::NonGere => (Icone::Grise, "TI-SCREEN-TURBO"),
-            Vue::Prete => (Icone::Prete, "Prête"),
-            Vue::Installation | Vue::InstallationEcran => (Icone::Prete, "Installation…"),
-            Vue::Direct => (Icone::Direct, "En direct"),
-            Vue::Arretee | Vue::Verrouille => (Icone::Arretee, "Arrêtée"),
-            _ => (Icone::Point, "À faire"),
+            Vue::Prete => (Icone::Prete, t("Ready")),
+            Vue::Installation | Vue::InstallationEcran => (Icone::Prete, t("Installing…")),
+            Vue::Direct => (Icone::Direct, t("Live")),
+            Vue::Arretee | Vue::Verrouille => (Icone::Arretee, t("Stopped")),
+            _ => (Icone::Point, t("Action needed")),
         };
         tray::montrer(icone, texte);
-        let etapes = self.connue.as_ref().map_or(&[][..], |(_, v)| v.etapes());
+        let etapes = self.connue.as_ref().map_or(vec![], |(_, v)| v.etapes());
         (self.dire)(Nouvelle::Vue(v, message, etapes));
     }
 

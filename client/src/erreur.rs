@@ -18,10 +18,10 @@ pub enum Erreur {
 impl fmt::Display for Erreur {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
-            Self::Absente => write!(f, "calculatrice introuvable : lance TITURBO dessus et ferme TI Connect CE"),
-            Self::Version(v) => write!(f, "TITURBO n'est pas a jour (version {v:04X}) : envoie calculatrice/bin/TITURBO.8xp sur la calculatrice"),
-            Self::Muette => write!(f, "la calculatrice ne repond plus"),
-            Self::Usb(e) => write!(f, "USB : {e}"),
+            Self::Absente => write!(f, "calculator not found: open TITURBO on it and close TI Connect CE"),
+            Self::Version(v) => write!(f, "TITURBO is out of date (version {v:04X}): send calculatrice/bin/TITURBO.8xp to the calculator"),
+            Self::Muette => write!(f, "The calculator is not responding"),
+            Self::Usb(e) => write!(f, "USB: {e}"),
             Self::Capture(e) | Self::EcranVirtuel(e) => write!(f, "{e}"),
         }
     }

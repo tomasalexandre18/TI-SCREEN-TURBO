@@ -249,7 +249,7 @@ fn resumer(m: &Mesures) -> String {
         60..3600 => format!("{} min {:02}", s / 60, s % 60),
         _ => format!("{} h {:02}", s / 3600, s / 60 % 60),
     };
-    format!("{duree}, {:.0} images/s en moyenne", m.images_par_seconde())
+    format!("{duree}, {:.0} fps", m.images_par_seconde())
 }
 
 /// Ce qui survit a un debranchement.
@@ -506,7 +506,7 @@ mod tests {
         let v = b.verification.unwrap();
         assert!(v.juste && v.fidelite > 15. && b.total.images > 5);
         let e = etat.lock().unwrap();
-        assert!(e.bilan.contains("images/s") && e.sessions == [(1, 1)]);
+        assert!(e.bilan.contains(" fps") && e.sessions == [(1, 1)]);
     }
 
     /// Un cable qui lache : la derniere image revient toute seule, sans qu'on la redonne.
@@ -522,7 +522,7 @@ mod tests {
         d.arreter().unwrap();
         let j = journal.lock().unwrap();
         let j: Vec<_> = j.iter().filter(|x| *x != "mesures").collect();
-        assert_eq!(j, ["connectee", "perdue : la calculatrice ne repond plus", "attente", "connectee"]);
+        assert_eq!(j, ["connectee", "perdue : The calculator is not responding", "attente", "connectee"]);
     }
 
     #[test]

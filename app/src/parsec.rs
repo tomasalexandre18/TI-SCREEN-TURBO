@@ -1,5 +1,6 @@
 //! Installe le pilote d'ecran virtuel de Parsec. L'app se relance en administrateur, le temps de le faire.
 use crate::kit;
+use crate::langue::{t, tf};
 use std::os::windows::process::CommandExt;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -33,16 +34,16 @@ pub fn installer(arret: &AtomicBool) -> Result<bool, String> {
     match elever(ORDRE, &fichier, arret)? {
         None => return Ok(false),
         Some(0) => {}
-        Some(2) => return Err("L'installateur de Parsec a échoué".into()),
-        Some(3) => return Err("Le pilote de Parsec n'accepte plus de taille d'écran".into()),
-        Some(code) => return Err(format!("Le pilote ne démarre pas (code {code})")),
+        Some(2) => return Err(t("The Parsec installer failed").into()),
+        Some(3) => return Err(t("The Parsec driver has no room for another screen size").into()),
+        Some(code) => return Err(tf("The driver does not start (code {})", &[&code])),
     }
     INSTALLE.store(true, Ordering::Relaxed);
     // Windows met un moment a demarrer le pilote
     let debut = Instant::now();
     while !pret() {
         if debut.elapsed().as_secs() > 15 {
-            return Err("Redémarre le PC pour finir".into());
+            return Err(t("Restart the PC to finish").into());
         }
         std::thread::sleep(Duration::from_millis(250));
     }

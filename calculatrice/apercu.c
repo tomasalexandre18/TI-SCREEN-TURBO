@@ -1,5 +1,5 @@
 // Dessine chaque page d'accueil sur le PC, avec le meme code que la calculatrice :
-//   gcc -O2 -o apercu apercu.c && apercu DOSSIER
+//   gcc -O2 -o apercu apercu.c && apercu DOSSIER [fr]
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -8,9 +8,10 @@ static uint16_t ecran[320 * 240];
 #include "src/accueil.c"
 
 int main(int n, char **a) {
+    langue = n > 2 ? FRANCAIS : ANGLAIS;
     for (int p = 0; p < DIRECT; p++) {
         char nom[512];
-        accueil(p, p == TERMINE ? "12 min, 59 images/s" : "", true);
+        accueil(p, p == TERMINE ? "12 min 05, 59 fps" : "", true);
         batterie(p == MUET ? 1 : 4 - p % 4, p == BRANCHE);
         snprintf(nom, sizeof nom, "%s/page%d.ppm", n > 1 ? a[1] : ".", p);
         FILE *f = fopen(nom, "wb");

@@ -35,7 +35,7 @@ pub fn ajouter_taille(l: u32, h: u32) -> Result<(), String> {
         return Ok(());
     }
     let noms = [w!("width"), w!("height"), w!("hz")];
-    let libre = CASES.into_iter().find(|&i| noms.iter().all(|n| lire(i, *n).is_none())).ok_or("plus de place pour une taille d'ecran")?;
+    let libre = CASES.into_iter().find(|&i| noms.iter().all(|n| lire(i, *n).is_none())).ok_or("no room for another screen size")?;
     for (nom, v) in noms.into_iter().zip([l, h, 60u32]) {
         let r = unsafe { RegSetKeyValueW(HKEY_LOCAL_MACHINE, &case(libre), nom, REG_DWORD.0, Some((&raw const v).cast()), 4) };
         r.ok().map_err(|e| e.message())?;
@@ -72,12 +72,12 @@ pub fn installe() -> bool {
 
 /// Active le pilote, ou le redemarre s'il marchait : il relit ses tailles. Demande d'etre administrateur.
 pub fn relancer() -> Result<(), String> {
-    let a = appareil().ok_or("pilote absent")?;
+    let a = appareil().ok_or("driver missing")?;
     unsafe {
         if crate::virtuel::pilote_en_marche() {
             let _ = CM_Disable_DevNode(a, CM_DISABLE_UI_NOT_OK);
         }
         let r = CM_Enable_DevNode(a, 0);
-        if r == CR_SUCCESS { Ok(()) } else { Err(format!("activation refusee (code {})", r.0)) }
+        if r == CR_SUCCESS { Ok(()) } else { Err(format!("activation refused (code {})", r.0)) }
     }
 }

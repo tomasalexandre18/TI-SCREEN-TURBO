@@ -20,7 +20,7 @@ const GARDER: u32 = 0x22A00C;
 /// identifiant du moniteur que cree ce pilote
 const MONITEUR: &str = "PSCCDD0";
 const ECHELLES: [i32; 12] = [100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500];
-const REGLER: &str = "lance d'abord ecran-virtuel.ps1 (une seule fois, voir LISEZMOI-ECRAN.md)";
+const REGLER: &str = "run ecran-virtuel.ps1 first (only once, see LISEZMOI-ECRAN.md)";
 
 fn large(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
@@ -48,11 +48,11 @@ impl Pilote {
             let lu = trouve && SetupDiGetDeviceInterfaceDetailW(liste, &i, Some(d), size_of_val(&tampon) as u32, None, None).is_ok();
             let _ = SetupDiDestroyDeviceInfoList(liste);
             if !lu {
-                return Err(format!("pilote d'ecran virtuel Parsec absent ou desactive : {REGLER}"));
+                return Err(format!("Parsec virtual display driver missing or disabled: {REGLER}"));
             }
             let chemin = PCWSTR(&raw const (*d).DevicePath as *const u16);
             let h = CreateFileW(chemin, (GENERIC_READ | GENERIC_WRITE).0, FILE_SHARE_READ | FILE_SHARE_WRITE, None, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OVERLAPPED, None)
-                .map_err(|e| format!("pilote d'ecran virtuel injoignable : {e}"))?;
+                .map_err(|e| format!("Virtual display driver unreachable: {e}"))?;
             Ok(Self(h))
         }
     }
@@ -70,7 +70,7 @@ impl Pilote {
                 _ => GetOverlappedResultEx(self.0, &o, &mut n, u32::MAX, false),
             };
             let _ = CloseHandle(evenement);
-            r.map_err(|e| format!("le pilote d'ecran virtuel refuse : {e}"))?;
+            r.map_err(|e| format!("The virtual display driver refused: {e}"))?;
         }
         Ok(sortie)
     }
@@ -127,7 +127,7 @@ impl EcranVirtuel {
             if let Some(n) = ecrans_parsec().into_iter().find(|n| !deja.contains(n)) {
                 e.nom = n;
             } else if debut.elapsed().as_secs() >= 8 {
-                return Err("Windows n'a pas active l'ecran virtuel : Win+P, puis Etendre".into());
+                return Err("Windows did not enable the virtual screen: press Win+P, then Extend".into());
             } else if debut.elapsed().as_secs() >= 3 && !etendu {
                 etendu = true;
                 unsafe { SetDisplayConfig(None, None, SDC_APPLY | SDC_TOPOLOGY_EXTEND) };
@@ -147,11 +147,11 @@ impl EcranVirtuel {
             .map_while(|m| m)
             .filter(|m| (m.dmPelsWidth, m.dmPelsHeight) == (l, h))
             .min_by_key(|m| m.dmDisplayFrequency.abs_diff(60))
-            .ok_or(format!("l'ecran virtuel ne propose pas {l}x{h} : {REGLER}"))?;
+            .ok_or(format!("The virtual screen does not offer {l}x{h}: {REGLER}"))?;
         // la position n'est pas dans dmFields : Windows garde l'ecran ou il l'a mis
         let r = unsafe { ChangeDisplaySettingsExW(nom, Some(&DEVMODEW { dmFields: DM_PELSWIDTH | DM_PELSHEIGHT | DM_DISPLAYFREQUENCY, ..mode }), None, CDS_TYPE(0), None) };
         if r != DISP_CHANGE_SUCCESSFUL {
-            return Err(format!("Windows refuse {l}x{h} (code {})", r.0));
+            return Err(format!("Windows refuses {l}x{h} (code {})", r.0));
         }
         Ok(())
     }

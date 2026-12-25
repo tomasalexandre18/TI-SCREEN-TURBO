@@ -86,14 +86,30 @@ static int texte(const police_t *p, int x, int y, const char *s, uint16_t c, uin
     return x;
 }
 
-static const struct { const char *titre, *un, *deux; uint16_t couleur; } PAGES[] = {
+// Une langue de plus : une entree ici et dans langue_t, et ses lettres dans polices.py.
+static const struct {
+    const char *slogan, *touche, *quitter, *lumiere;
+    struct { const char *titre, *un, *deux; uint16_t couleur; } pages[DIRECT];
+} LANGUES[] = {
+[ANGLAIS] = {"Your PC, live on your calculator", "clear", "Quit", "Brightness", {
+    [SANS_CABLE] = {"Plug in the USB cable", "Connect the calculator to your PC.", "", BLEU},
+    [BRANCHE] = {"PC connected", "Start TI-SCREEN-TURBO on the PC:", "the picture will appear by itself.", VERT},
+    [TERMINE] = {"Session ended", "The PC stopped sending.", "Start it again on the PC to resume.", BLEU},
+    [MUET] = {"The PC is not responding", "Program closed, or PC asleep.", "Start it again on the PC to resume.", ORANGE},
+    [DEBRANCHE] = {"Cable unplugged", "The picture has stopped.", "Plug it back in to resume.", ORANGE},
+    [ERREUR] = {"USB unavailable", "Quit with clear, then reopen TITURBO.", "If it persists, reset the calculator.", ROUGE},
+}},
+[FRANCAIS] = {"Le PC en direct sur la calculatrice", "annul", "Quitter", "Luminosité", {
     [SANS_CABLE] = {"Branche le câble USB", "Relie la calculatrice à un port USB du PC.", "", BLEU},
     [BRANCHE] = {"PC détecté", "Lance ti-screen-turbo sur le PC :", "l'image arrivera toute seule.", VERT},
     [TERMINE] = {"Session terminée", "Le PC a arrêté l'envoi.", "Relance ti-screen-turbo pour reprendre.", BLEU},
     [MUET] = {"Le PC ne répond plus", "Programme fermé, ou PC en veille.", "Relance ti-screen-turbo pour reprendre.", ORANGE},
     [DEBRANCHE] = {"Câble débranché", "L'image s'est arrêtée.", "Rebranche-le : elle reprendra toute seule.", ORANGE},
     [ERREUR] = {"USB indisponible", "Quitte avec annul, puis relance TITURBO.", "Si ça continue, redémarre la calculatrice.", ROUGE},
+}},
 };
+langue_t langue;
+#define PAGES LANGUES[langue].pages
 
 void animer(page_t page, uint8_t temps) {
     if (page != SANS_CABLE && page != BRANCHE) return;
@@ -126,7 +142,7 @@ void accueil(page_t page, const char *message, bool tout) {
         rectangle(0, 0, 320, 240, FOND);
         int x = texte(&TITRE, 16, 18, "TI-SCREEN ", BLANC, FOND);
         texte(&TITRE, x, 18, "turbo", BLEU, FOND);
-        texte(&TEXTE, 17, 52, "Le PC en direct sur la calculatrice", GRIS, FOND);
+        texte(&TEXTE, 17, 52, LANGUES[langue].slogan, GRIS, FOND);
     }
 
     if (tout) arrondi(16, 84, 288, 104, CARTE);
@@ -139,8 +155,8 @@ void accueil(page_t page, const char *message, bool tout) {
     if (!tout) return;
 
     arrondi(16, 206, 48, 22, TOUCHE);
-    texte(&TEXTE, 23, 207, "annul", BLANC, TOUCHE);
-    texte(&TEXTE, 70, 207, "Quitter", GRIS, FOND);
+    texte(&TEXTE, 23, 207, LANGUES[langue].touche, BLANC, TOUCHE);
+    texte(&TEXTE, 70, 207, LANGUES[langue].quitter, GRIS, FOND);
     arrondi(132, 206, 36, 22, TOUCHE);
     for (uint8_t i = 0; i < 5; i++) {       // fleches haut et bas
         rectangle(140 + i, 219 - i, 1, 1 + i, BLANC);
@@ -148,5 +164,5 @@ void accueil(page_t page, const char *message, bool tout) {
         rectangle(152 + i, 214, 1, 1 + i, BLANC);
         rectangle(160 - i, 214, 1, 1 + i, BLANC);
     }
-    texte(&TEXTE, 174, 207, "Luminosité", GRIS, FOND);
+    texte(&TEXTE, 174, 207, LANGUES[langue].lumiere, GRIS, FOND);
 }

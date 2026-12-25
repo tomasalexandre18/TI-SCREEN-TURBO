@@ -5,6 +5,10 @@
 
 typedef enum { SANS_CABLE, BRANCHE, TERMINE, MUET, DEBRANCHE, ERREUR, DIRECT } page_t;
 
+// a choisir avant le premier dessin
+typedef enum { ANGLAIS, FRANCAIS } langue_t;
+extern langue_t langue;
+
 // `message` : ligne envoyee par le PC a la fin d'une session, ou vide. `tout` : l'ecran contenait autre
 // chose ; sinon, seules les lignes differentes de la page d'avant sont redessinees.
 void accueil(page_t page, const char *message, bool tout);

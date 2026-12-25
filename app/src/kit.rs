@@ -1,8 +1,9 @@
 //! Ce qu'il faut sur la calculatrice, et comment l'y mettre.
+use crate::langue::{libre, t, tf};
 use crate::prefs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use ti_gestion::{Artifice, Calculatrice, Erreur, Fichier, Infos, Presence};
+use ti_gestion::{Artifice, Calculatrice, Erreur, Fichier, Infos, Presence, Version};
 use windows::Win32::Security::Cryptography::{BCRYPT_SHA256_ALG_HANDLE, BCryptHash};
 use windows::Win32::System::Com::Urlmon::URLDownloadToFileW;
 use windows::core::HSTRING;
@@ -38,11 +39,14 @@ pub struct Verdict {
 }
 
 impl Verdict {
-    /// Les touches a presser, dans l'ordre.
-    pub fn etapes(&self) -> &'static [&'static str] {
+    /// Les touches a presser, dans l'ordre, telles qu'ecrites sur ce modele.
+    pub fn etapes(&self) -> Vec<&'static str> {
+        let (seconde, entrer) = if self.infos.modele.contains("84") { ("2nd", "enter") } else { ("2nde", "entrer") };
         match self.artifice {
-            Artifice::Inutile => &["Asm(", "prgmTITURBO", "entrer"],
-            _ => &["prgm", "A", "entrer", "→", "TITURBO", "entrer"],
+            // Asm( n'est plus demande depuis la 5.3
+            Artifice::Inutile if self.infos.os >= (Version { majeur: 5, mineur: 3, correctif: 0 }) => vec!["prgm", "TITURBO", entrer],
+            Artifice::Inutile => vec![seconde, "0", "→", "Asm(", "→", "prgm", "TITURBO", entrer],
+            _ => vec!["prgm", "A", entrer, "→", "TITURBO", entrer],
         }
     }
 
@@ -63,7 +67,7 @@ pub fn verifier(ti: &mut Calculatrice) -> Result<Verdict, Erreur> {
     let artifice = Artifice::pour(infos.os);
     let mut v = Verdict { etat: Etat::Complet, artifice, infos, manque: vec![], manque_artifice: false };
     if !v.infos.ce || matches!(artifice, Artifice::V3 | Artifice::Inconnu) {
-        v.etat = Etat::NonGere(format!("{}, système {}", v.infos.modele, v.infos.os));
+        v.etat = Etat::NonGere(tf("{}, OS {}", &[&v.infos.modele, &v.infos.os]));
         return Ok(v);
     }
     // une bibliotheque deja la, meme differente, est peut-etre plus recente : on n'y touche pas
@@ -104,10 +108,10 @@ pub fn telecharger(adresse: &str, empreinte: &str) -> Result<PathBuf, String> {
     let bon = || std::fs::read(&chemin).is_ok_and(|d| sha256(&d) == empreinte);
     if !bon() {
         let r = unsafe { URLDownloadToFileW(None, &HSTRING::from(adresse), &HSTRING::from(chemin.as_path()), 0, None) };
-        r.map_err(|_| "Téléchargement impossible")?;
+        r.map_err(|_| t("Download failed"))?;
         if !bon() {
             let _ = std::fs::remove_file(&chemin);
-            return Err("Le fichier reçu n'est pas le bon".into());
+            return Err(t("The downloaded file is not the expected one").into());
         }
     }
     Ok(chemin)
@@ -135,7 +139,7 @@ pub fn installer(chemin: &str, v: &Verdict, arret: &AtomicBool, mut avance: impl
         }
         ti.envoyer(f, true).map_err(phrase)?;
         if !matches!(ti.presence(f).map_err(phrase)?, Presence::AJour | Presence::EnRam) {
-            return Err("Un fichier est mal arrivé".into());
+            return Err(t("A file did not arrive intact").into());
         }
         fait += f.contenu.len();
         avance(fait as f32 / total as f32);
@@ -145,12 +149,12 @@ pub fn installer(chemin: &str, v: &Verdict, arret: &AtomicBool, mut avance: impl
 
 fn phrase(e: Erreur) -> String {
     match e {
-        Erreur::Absente => "La calculatrice a été débranchée".into(),
-        Erreur::Prise => "Ferme TI Connect CE".into(),
-        Erreur::Muette => "La calculatrice ne répond pas".into(),
-        Erreur::Pleine(d, l) => format!("Mémoire pleine : il manque {} Ko", (d.saturating_sub(l) + 32).div_ceil(1024)),
-        Erreur::Refus(_) => "La calculatrice a refusé".into(),
-        e => e.to_string(),
+        Erreur::Absente => t("The calculator was unplugged").into(),
+        Erreur::Prise => t("Close TI Connect CE").into(),
+        Erreur::Muette => t("The calculator is not responding").into(),
+        Erreur::Pleine(d, l) => tf("Memory full: {} KB short", &[&(d.saturating_sub(l) + 32).div_ceil(1024)]),
+        Erreur::Refus(_) => t("The calculator refused").into(),
+        e => libre(&e.to_string()),
     }
 }
 

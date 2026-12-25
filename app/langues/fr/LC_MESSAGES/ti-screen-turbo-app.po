@@ -1,0 +1,256 @@
+msgid ""
+msgstr ""
+"Language: fr\n"
+"X-Language-Name: Français\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "A file did not arrive intact"
+msgstr "Un fichier est mal arrivé"
+
+msgid "Action needed"
+msgstr "À faire"
+
+msgid "Automatic"
+msgstr "Automatique"
+
+msgid "Calculator busy"
+msgstr "Calculatrice occupée"
+
+msgid "Cancel"
+msgstr "Annuler"
+
+msgid "Checking…"
+msgstr "Vérification…"
+
+msgid "Close TI Connect CE"
+msgstr "Ferme TI Connect CE"
+
+msgid "Close it on the calculator"
+msgstr "Quitte-le sur la calculatrice"
+
+msgid "Download"
+msgstr "Télécharger"
+
+msgid "Download failed"
+msgstr "Téléchargement impossible"
+
+msgid "Driver not found in TI's installer"
+msgstr "Pilote introuvable chez TI"
+
+msgid "Exit the running program"
+msgstr "Quitte le programme en cours"
+
+msgid "First time"
+msgstr "Première fois"
+
+msgid "Game"
+msgstr "Jeu"
+
+msgid "Image sent"
+msgstr "Image envoyée"
+
+msgid "Install"
+msgstr "Installer"
+
+msgid "Install TI Connect CE"
+msgstr "Installe TI Connect CE"
+
+msgid "Install TITURBO on the calculator"
+msgstr "Installer TITURBO sur la calculatrice"
+
+msgid "Install the driver"
+msgstr "Installe le pilote"
+
+msgid "Installation failed"
+msgstr "L'installation n'a pas marché"
+
+msgid "Installing…"
+msgstr "Installation…"
+
+msgid "Just open it"
+msgstr "Ouvre-le, c'est tout"
+
+msgid "Keys"
+msgstr "Touches"
+
+msgid "Language"
+msgstr "Langue"
+
+msgid "Latency"
+msgstr "Latence"
+
+msgid "Live"
+msgstr "En direct"
+
+msgid "Memory full: {} KB short"
+msgstr "Mémoire pleine : il manque {} Ko"
+
+msgid "Mouse"
+msgstr "Souris"
+
+msgid "None"
+msgstr "Rien"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Open"
+msgstr "Ouvrir"
+
+msgid "Open TITURBO"
+msgstr "Ouvre TITURBO"
+
+msgid "Open TITURBO, or install the TI driver"
+msgstr "Ouvre TITURBO, ou installe le pilote TI"
+
+msgid "Other screen"
+msgstr "Autre écran"
+
+msgid "PC locked"
+msgstr "PC verrouillé"
+
+msgid "Plug in the calculator"
+msgstr "Branche la calculatrice"
+
+msgid "Plug the calculator back in"
+msgstr "Rebranche la calculatrice"
+
+msgid "Quit"
+msgstr "Quitter"
+
+msgid "Ready"
+msgstr "Prête"
+
+msgid "Replace"
+msgstr "Remplacer"
+
+msgid "Replace program A?"
+msgstr "Remplacer le programme A ?"
+
+msgid "Responsive"
+msgstr "Réactif"
+
+msgid "Restart the PC to finish"
+msgstr "Redémarre le PC pour finir"
+
+msgid "Retry"
+msgstr "Réessayer"
+
+msgid "Screen"
+msgstr "Écran"
+
+msgid "Screen capture did not start"
+msgstr "La capture n'a pas démarré"
+
+msgid "Screen {}"
+msgstr "Écran {}"
+
+msgid "Settings"
+msgstr "Réglages"
+
+msgid "Sharp"
+msgstr "Net"
+
+msgid "Sharpness"
+msgstr "Netteté"
+
+msgid "Shortcuts"
+msgstr "Raccourcis"
+
+msgid "Show"
+msgstr "Montrer"
+
+msgid "Smooth"
+msgstr "Fluide"
+
+msgid "Smoothness"
+msgstr "Fluidité"
+
+msgid "Something went wrong"
+msgstr "Ça n'a pas marché"
+
+msgid "Start"
+msgstr "Démarrer"
+
+msgid "Start when plugged in"
+msgstr "Démarrer au branchement"
+
+msgid "Start with Windows"
+msgstr "Ouvrir avec Windows"
+
+msgid "Stop"
+msgstr "Arrêter"
+
+msgid "Stopped"
+msgstr "Image arrêtée"
+
+msgid "TI driver missing"
+msgstr "Pilote TI absent"
+
+msgid "TI's installer could not be read"
+msgstr "Installateur de TI illisible"
+
+msgid "TITURBO already installed"
+msgstr "TITURBO déjà installé"
+
+msgid "TITURBO is not installed"
+msgstr "TITURBO n'est pas installé"
+
+msgid "TITURBO is out of date"
+msgstr "TITURBO n'est pas à jour"
+
+msgid "The Parsec driver has no room for another screen size"
+msgstr "Le pilote de Parsec n'accepte plus de taille d'écran"
+
+msgid "The Parsec installer failed"
+msgstr "L'installateur de Parsec a échoué"
+
+msgid "The calculator is not responding"
+msgstr "La calculatrice ne répond pas"
+
+msgid "The calculator refused"
+msgstr "La calculatrice a refusé"
+
+msgid "The calculator was unplugged"
+msgstr "La calculatrice a été débranchée"
+
+msgid "The downloaded file is not the expected one"
+msgstr "Le fichier reçu n'est pas le bon"
+
+msgid "The driver does not start (code {})"
+msgstr "Le pilote ne démarre pas (code {})"
+
+msgid "The virtual screen keeps disappearing"
+msgstr "L'écran virtuel ne tient pas"
+
+msgid "Update"
+msgstr "Mettre à jour"
+
+msgid "Update TITURBO"
+msgstr "Mettre à jour TITURBO"
+
+msgid "Version not supported yet"
+msgstr "Version pas encore gérée"
+
+msgid "Virtual screen"
+msgstr "Écran virtuel"
+
+msgid "Virtual screen driver missing"
+msgstr "Le pilote d'écran virtuel manque"
+
+msgid "Windows did not enable the virtual screen: press Win+P, then Extend"
+msgstr "Windows n'a pas activé l'écran virtuel : Win+P, puis Étendre"
+
+msgid "Windows refused the driver (code {})"
+msgstr "Windows a refusé le pilote (code {})"
+
+msgid "arTIfiCE is installed under this name"
+msgstr "arTIfiCE s'installe sous ce nom"
+
+msgid "{} fps"
+msgstr "{} images/s"
+
+msgid "{}, OS {}"
+msgstr "{}, système {}"

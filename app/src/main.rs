@@ -2,12 +2,14 @@
 #![windows_subsystem = "windows"]
 mod ecrans;
 mod kit;
+mod langue;
 mod parsec;
 mod pilote_ti;
 mod prefs;
 mod service;
 mod tray;
 
+use langue::{libre, t, tf};
 use prefs::{Prefs, VIRTUEL};
 use service::{Commande, Commun, Nouvelle, Service};
 use slint::{CloseRequestResponse, ComponentHandle, Model, ModelRc, Rgb8Pixel, SharedPixelBuffer, SharedString, VecModel};
@@ -72,7 +74,7 @@ fn recevoir(app: &App, n: Nouvelle) {
 /// Les sources proposees, avec leur nom Windows, et celle qui est choisie.
 fn sources(commun: &Commun) -> (Vec<String>, Vec<Source>, i32) {
     let mut noms = vec![VIRTUEL.to_string()];
-    let mut vues = vec![Source { nom: "Écran virtuel".into(), taille: "960 × 720".into() }];
+    let mut vues = vec![Source { nom: t("Virtual screen").into(), taille: "960 × 720".into() }];
     let voulue = commun.prefs.lock().unwrap().source.clone();
     let (mut choisie, mut principal) = (None, 0);
     for (i, e) in ecrans::lister(&commun.virtuel.lock().unwrap()).into_iter().enumerate() {
@@ -82,7 +84,7 @@ fn sources(commun: &Commun) -> (Vec<String>, Vec<Source>, i32) {
         if e.nom == voulue {
             choisie = Some(noms.len());
         }
-        vues.push(Source { nom: format!("Écran {}", i + 1).into(), taille: format!("{} × {}", e.taille.0, e.taille.1).into() });
+        vues.push(Source { nom: tf("Screen {}", &[&(i + 1)]).into(), taille: format!("{} × {}", e.taille.0, e.taille.1).into() });
         noms.push(e.nom);
     }
     let choisie = if voulue == VIRTUEL { 0 } else { choisie.unwrap_or(principal) };
@@ -94,6 +96,13 @@ fn montrer_sources(app: &App, commun: &Commun) -> Vec<String> {
     app.set_sources(ModelRc::new(VecModel::from(vues)));
     app.set_source(choisie);
     noms
+}
+
+fn montrer_langues(app: &App, code: &str) {
+    let _ = slint::select_bundled_translation(langue::actuelle());
+    let (noms, choisie) = langue::liste(code);
+    app.set_langues(ModelRc::new(VecModel::from_iter(noms.into_iter().map(SharedString::from))));
+    app.set_langue(choisie as i32);
 }
 
 fn ouvrir(app: &App, commun: &Commun) {
@@ -119,8 +128,8 @@ fn quitter(commun: &Commun, ordres: &Sender<Commande>, fil: &Mutex<Option<std::t
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if let [a, dossier] = &args[..] && a == "--apercu" {
-        return apercus(dossier.into());
+    if let [a, dossier, langue] = &args[..] && a == "--apercu" {
+        return apercus(dossier.into(), langue);
     }
     if let [a, fichier] = &args[..] && a == parsec::ORDRE {
         std::process::exit(parsec::administrateur(fichier.as_ref()));
@@ -133,7 +142,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         tray::reveiller();
         return Ok(());
     }
-    let commun = Arc::new(Commun { prefs: Mutex::new(Prefs::lire()), visible: AtomicBool::new(false), annuler: AtomicBool::new(false), virtuel: Mutex::default() });
+    let prefs = Prefs::lire();
+    langue::choisir(&prefs.langue);
+    let commun = Arc::new(Commun { prefs: Mutex::new(prefs), visible: AtomicBool::new(false), annuler: AtomicBool::new(false), virtuel: Mutex::default() });
     let (ordres, commandes) = channel();
     let app = App::new()?;
     {
@@ -143,6 +154,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         app.set_nettete(p.priorites.nettete.into());
         app.set_au_branchement(p.au_branchement);
         app.set_touches(p.touches as i32);
+        montrer_langues(&app, &p.langue);
         app.set_avec_windows(prefs::avec_windows());
     }
 
@@ -186,6 +198,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         app.on_changer_touches(move |i| {
             a.unwrap().set_touches(i);
             ch(&|p| p.touches = i.clamp(0, 3) as usize, Some(Commande::Touches));
+        });
+        let (a, ch) = (app.as_weak(), changer.clone());
+        let c = commun.clone();
+        app.on_changer_langue(move |i| {
+            let code = langue::code(i as usize);
+            langue::choisir(code);
+            ch(&|p| p.langue = code.into(), Some(Commande::Langue));
+            let a = a.unwrap();
+            montrer_langues(&a, code);
+            montrer_sources(&a, &c);
         });
         let (a, ch) = (app.as_weak(), changer.clone());
         app.on_changer_branchement(move |oui| {
@@ -241,17 +263,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// `--apercu DOSSIER` : une image de chaque ecran, sans calculatrice, pour verifier la mise en page.
-fn apercus(dossier: std::path::PathBuf) -> Result<(), Box<dyn std::error::Error>> {
+/// `--apercu DOSSIER LANGUE` : une image de chaque ecran, sans calculatrice, pour verifier la mise en page.
+fn apercus(dossier: std::path::PathBuf, langue: &str) -> Result<(), Box<dyn std::error::Error>> {
     let app = App::new()?;
+    langue::choisir(langue);
+    montrer_langues(&app, langue);
     let s = |n: &str, t: &str| Source { nom: n.into(), taille: t.into() };
-    app.set_sources(ModelRc::new(VecModel::from(vec![s("Écran virtuel", "960 × 720"), s("Écran 1", "2560 × 1440"), s("Écran 2", "1920 × 1080")])));
+    app.set_sources(ModelRc::new(VecModel::from(vec![s(t("Virtual screen"), "960 × 720"), s(&tf("Screen {}", &[&1]), "2560 × 1440"), s(&tf("Screen {}", &[&2]), "1920 × 1080")])));
     app.set_cadence(60);
     recevoir(&app, Nouvelle::Apercu(Arc::new(Mutex::new(Some(Image::dessiner(|x, y| ti_screen_turbo::couleur((x * 255 / 319) as u8, (y * 255 / 239) as u8, 140)))))));
-    let etapes: &[&str] = &["prgm", "A", "entrer", "→", "TITURBO", "entrer"];
+    // le cas le plus long
+    let etapes = vec!["2nde", "0", "→", "Asm(", "→", "prgm", "TITURBO", "entrer"];
     let mut vues: Vec<(&str, Page, Vue, &str)> = vec![("source", Page::Source, Vue::Direct, ""), ("reglages", Page::Reglages, Vue::Direct, "")];
-    for (n, v, m) in [("attente", Vue::Attente, ""), ("pilote", Vue::Pilote, ""), ("pilote-manuel", Vue::Pilote, "Téléchargement impossible"), ("pilote-ecran", Vue::PiloteEcran, ""), ("installation-ecran", Vue::InstallationEcran, ""), ("occupee", Vue::Verification, "Ferme TI Connect CE"), ("installer", Vue::Installer, ""), ("remplacer", Vue::Remplacer, "arTIfiCE s'installe sous ce nom"),
-        ("installation", Vue::Installation, ""), ("echec", Vue::Echec, "La calculatrice a été débranchée"), ("prete", Vue::Prete, ""), ("direct", Vue::Direct, ""), ("arretee", Vue::Arretee, "")] {
+    for (n, v, m) in [("attente", Vue::Attente, ""), ("pilote", Vue::Pilote, ""), ("pilote-manuel", Vue::Pilote, "Download failed"), ("pilote-ecran", Vue::PiloteEcran, ""), ("installation-ecran", Vue::InstallationEcran, ""), ("occupee", Vue::Verification, "Close TI Connect CE"), ("installer", Vue::Installer, ""), ("remplacer", Vue::Remplacer, "arTIfiCE is installed under this name"),
+        ("installation", Vue::Installation, ""), ("echec", Vue::Echec, "The calculator was unplugged"), ("prete", Vue::Prete, ""), ("direct", Vue::Direct, ""), ("arretee", Vue::Arretee, "")] {
         vues.push((n, Page::Accueil, v, m));
     }
     app.show()?;
@@ -266,7 +291,7 @@ fn apercus(dossier: std::path::PathBuf) -> Result<(), Box<dyn std::error::Error>
         }
         let Some(&(_, page, vue, m)) = vues.get(i) else { let _ = slint::quit_event_loop(); return };
         a.set_page(page);
-        recevoir(&a, Nouvelle::Vue(vue, m.into(), etapes));
+        recevoir(&a, Nouvelle::Vue(vue, libre(m), etapes.clone()));
         a.set_progression(0.6);
         i += 1;
     });

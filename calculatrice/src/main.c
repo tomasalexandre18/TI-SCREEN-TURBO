@@ -1,6 +1,7 @@
 // TI-SCREEN turbo : usbdrvce s'occupe du branchement, decodeur.fasmg recoit et dessine.
 #include <string.h>
 #include <tice.h>
+#include <ti/info.h>
 #include <sys/power.h>
 #include <sys/rtc.h>
 #include <keypadc.h>
@@ -225,6 +226,8 @@ int main(void) {
     colonnes(true);
     lcd_Control = (controle & ~0x3000) | 0x2000;    // signal au debut de la zone visible
     memset((void *)SESSION, 0, sizeof(session_t));
+    // TI-83 Premium CE et 82 Advanced : touches en francais
+    langue = os_GetSystemInfo()->hardwareType == 1 ? FRANCAIS : ANGLAIS;
     montrer(SANS_CABLE, "");
     bool usb = usb_Init(evenement, NULL, &descriptors, USB_DEFAULT_INIT_FLAGS) == USB_SUCCESS;
     if (!usb) montrer(ERREUR, "");
