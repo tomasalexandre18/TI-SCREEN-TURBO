@@ -3,6 +3,7 @@
 mod ecrans;
 mod kit;
 mod parsec;
+mod pilote_ti;
 mod prefs;
 mod service;
 mod tray;
@@ -123,6 +124,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if let [a, fichier] = &args[..] && a == parsec::ORDRE {
         std::process::exit(parsec::administrateur(fichier.as_ref()));
+    }
+    if let [a, dossier] = &args[..] && a == pilote_ti::ORDRE {
+        std::process::exit(pilote_ti::administrateur(dossier.as_ref()));
     }
     let _seule = unsafe { CreateMutexW(None, false, w!("TI-SCREEN-TURBO")) };
     if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
@@ -246,7 +250,7 @@ fn apercus(dossier: std::path::PathBuf) -> Result<(), Box<dyn std::error::Error>
     recevoir(&app, Nouvelle::Apercu(Arc::new(Mutex::new(Some(Image::dessiner(|x, y| ti_screen_turbo::couleur((x * 255 / 319) as u8, (y * 255 / 239) as u8, 140)))))));
     let etapes: &[&str] = &["prgm", "A", "entrer", "→", "TITURBO", "entrer"];
     let mut vues: Vec<(&str, Page, Vue, &str)> = vec![("source", Page::Source, Vue::Direct, ""), ("reglages", Page::Reglages, Vue::Direct, "")];
-    for (n, v, m) in [("attente", Vue::Attente, ""), ("pilote", Vue::Pilote, ""), ("pilote-ecran", Vue::PiloteEcran, ""), ("installation-ecran", Vue::InstallationEcran, ""), ("installer", Vue::Installer, ""), ("remplacer", Vue::Remplacer, "arTIfiCE s'installe sous ce nom"),
+    for (n, v, m) in [("attente", Vue::Attente, ""), ("pilote", Vue::Pilote, ""), ("pilote-manuel", Vue::Pilote, "Téléchargement impossible"), ("pilote-ecran", Vue::PiloteEcran, ""), ("installation-ecran", Vue::InstallationEcran, ""), ("installer", Vue::Installer, ""), ("remplacer", Vue::Remplacer, "arTIfiCE s'installe sous ce nom"),
         ("installation", Vue::Installation, ""), ("echec", Vue::Echec, "La calculatrice a été débranchée"), ("prete", Vue::Prete, ""), ("direct", Vue::Direct, ""), ("arretee", Vue::Arretee, "")] {
         vues.push((n, Page::Accueil, v, m));
     }

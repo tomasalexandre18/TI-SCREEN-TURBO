@@ -30,35 +30,12 @@ pub fn pret() -> bool {
 /// Faux si l'autorisation est refusee, ou si l'app se ferme.
 pub fn installer(arret: &AtomicBool) -> Result<bool, String> {
     let fichier = kit::telecharger(ADRESSE, EMPREINTE)?;
-    let (moi, ordre) = (std::env::current_exe().map_err(|e| e.to_string())?, HSTRING::from(format!("{ORDRE} \"{}\"", fichier.display())));
-    let moi = HSTRING::from(moi.as_path());
-    let mut s = SHELLEXECUTEINFOW {
-        cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
-        fMask: SEE_MASK_NOCLOSEPROCESS,
-        lpVerb: w!("runas"),
-        lpFile: PCWSTR(moi.as_ptr()),
-        lpParameters: PCWSTR(ordre.as_ptr()),
-        ..Default::default()
-    };
-    if let Err(e) = unsafe { ShellExecuteExW(&mut s) } {
-        return if e.code() == ERROR_CANCELLED.to_hresult() { Ok(false) } else { Err(e.message()) };
-    }
-    let (debut, mut code) = (Instant::now(), 0);
-    unsafe {
-        while WaitForSingleObject(s.hProcess, 200) != WAIT_OBJECT_0 {
-            if arret.load(Ordering::Relaxed) || debut.elapsed().as_secs() > 180 {
-                let _ = CloseHandle(s.hProcess);
-                return Ok(false);
-            }
-        }
-        let _ = GetExitCodeProcess(s.hProcess, &mut code);
-        let _ = CloseHandle(s.hProcess);
-    }
-    match code {
-        0 => {}
-        2 => return Err("L'installateur de Parsec a échoué".into()),
-        3 => return Err("Le pilote de Parsec n'accepte plus de taille d'écran".into()),
-        _ => return Err(format!("Le pilote ne démarre pas (code {code})")),
+    match elever(ORDRE, &fichier, arret)? {
+        None => return Ok(false),
+        Some(0) => {}
+        Some(2) => return Err("L'installateur de Parsec a échoué".into()),
+        Some(3) => return Err("Le pilote de Parsec n'accepte plus de taille d'écran".into()),
+        Some(code) => return Err(format!("Le pilote ne démarre pas (code {code})")),
     }
     INSTALLE.store(true, Ordering::Relaxed);
     // Windows met un moment a demarrer le pilote
@@ -70,6 +47,35 @@ pub fn installer(arret: &AtomicBool) -> Result<bool, String> {
         std::thread::sleep(Duration::from_millis(250));
     }
     Ok(true)
+}
+
+/// Relance l'app en administrateur avec un ordre et un chemin. Rend son code, ou `None` si c'est refuse ou coupe.
+pub fn elever(ordre: &str, chemin: &Path, arret: &AtomicBool) -> Result<Option<u32>, String> {
+    let (moi, ordre) = (std::env::current_exe().map_err(|e| e.to_string())?, HSTRING::from(format!("{ordre} \"{}\"", chemin.display())));
+    let moi = HSTRING::from(moi.as_path());
+    let mut s = SHELLEXECUTEINFOW {
+        cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+        fMask: SEE_MASK_NOCLOSEPROCESS,
+        lpVerb: w!("runas"),
+        lpFile: PCWSTR(moi.as_ptr()),
+        lpParameters: PCWSTR(ordre.as_ptr()),
+        ..Default::default()
+    };
+    if let Err(e) = unsafe { ShellExecuteExW(&mut s) } {
+        return if e.code() == ERROR_CANCELLED.to_hresult() { Ok(None) } else { Err(e.message()) };
+    }
+    let (debut, mut code) = (Instant::now(), 0);
+    unsafe {
+        while WaitForSingleObject(s.hProcess, 200) != WAIT_OBJECT_0 {
+            if arret.load(Ordering::Relaxed) || debut.elapsed().as_secs() > 180 {
+                let _ = CloseHandle(s.hProcess);
+                return Ok(None);
+            }
+        }
+        let _ = GetExitCodeProcess(s.hProcess, &mut code);
+        let _ = CloseHandle(s.hProcess);
+    }
+    Ok(Some(code))
 }
 
 /// La partie lancee en administrateur. Ne refait pas ce qui est deja en place.
@@ -87,17 +93,27 @@ pub fn administrateur(fichier: &Path) -> i32 {
     if pilote::relancer().is_ok() { 0 } else { 4 }
 }
 
-/// Copie verifiee dans un dossier neuf reserve aux administrateurs : personne ne peut l'echanger entre-temps.
+pub const SANS_CONSOLE: u32 = 0x0800_0000;
+
 fn installateur(fichier: &Path) -> Option<()> {
-    let d = std::fs::read(fichier).ok().filter(|d| kit::sha256(d) == EMPREINTE)?;
-    let dossier = Path::new(&std::env::var_os("SystemRoot")?).join("Temp").join(format!("ti-screen-ecran-{}", std::process::id()));
+    copie_sure(&[(fichier, EMPREINTE)], |d| {
+        let r = std::process::Command::new(d.join(fichier.file_name().unwrap())).arg("/S").creation_flags(SANS_CONSOLE).status();
+        r.is_ok_and(|s| s.success()).then_some(())
+    })?
+}
+
+/// Copie verifiee dans un dossier neuf reserve aux administrateurs : personne ne peut l'echanger entre-temps.
+pub fn copie_sure<T>(fichiers: &[(&Path, &str)], f: impl FnOnce(&Path) -> T) -> Option<T> {
+    let contenus: Option<Vec<_>> = fichiers.iter().map(|(p, e)| std::fs::read(p).ok().filter(|d| kit::sha256(d) == *e)).collect();
+    let dossier = Path::new(&std::env::var_os("SystemRoot")?).join("Temp").join(format!("ti-screen-{}", std::process::id()));
     std::fs::create_dir(&dossier).ok()?;
-    let copie = dossier.join("parsec-vdd.exe");
-    const SANS_CONSOLE: u32 = 0x0800_0000;
-    let r = std::fs::write(&copie, d).and_then(|_| std::process::Command::new(&copie).arg("/S").creation_flags(SANS_CONSOLE).status());
-    let _ = std::fs::remove_file(&copie);
+    let copies: Vec<_> = fichiers.iter().map(|(p, _)| dossier.join(p.file_name().unwrap())).collect();
+    let r = contenus.filter(|c| copies.iter().zip(c).all(|(p, d)| std::fs::write(p, d).is_ok())).map(|_| f(&dossier));
+    for p in &copies {
+        let _ = std::fs::remove_file(p);
+    }
     let _ = std::fs::remove_dir(&dossier);
-    r.is_ok_and(|s| s.success()).then_some(())
+    r
 }
 
 /// Lecture seule : ce PC a deja le pilote.

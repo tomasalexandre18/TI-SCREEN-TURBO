@@ -246,8 +246,12 @@ export component App inherits Window {
                         Cas { question: "TITURBO déjà installé"; reponse: "Ouvre-le, c'est tout"; }
                         Cas {
                             question: "Première fois";
-                            reponse: "Installe TI Connect CE";
-                            Button { text: "Télécharger"; primary: true; clicked => { telecharger(); } }
+                            reponse: message == "" ? "Installe le pilote" : "Installe TI Connect CE";
+                            Button {
+                                text: message == "" ? "Installer" : "Télécharger";
+                                primary: true;
+                                clicked => { if message == "" { installer(); } else { telecharger(); } }
+                            }
                         }
                     }
                     if message != "": Text { text: message; wrap: word-wrap; }

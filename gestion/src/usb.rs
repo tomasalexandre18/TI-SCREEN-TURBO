@@ -1,7 +1,11 @@
 //! Trouver la calculatrice et lui parler par le pilote de TI.
+//!
+//! Il y en a deux, avec le meme identifiant : `tiehdusb.sys` (2014), qu'on lit comme un fichier, et depuis TI Connect
+//! CE 6.1 un simple reglage de WinUSB.
 use crate::{Erreur, protocole::Lien};
 use std::time::Duration;
 use windows::Win32::Devices::DeviceAndDriverInstallation::*;
+use windows::Win32::Devices::Usb::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::IO::*;
@@ -69,6 +73,44 @@ fn appareils() -> Vec<String> {
 pub(crate) struct Pilote {
     appareil: HANDLE,
     signal: HANDLE,
+    winusb: Option<Canaux>,
+}
+
+struct Canaux {
+    interface: WINUSB_INTERFACE_HANDLE,
+    entree: u8,
+    sortie: u8,
+    /// taille d'un paquet USB
+    paquet: usize,
+}
+
+impl Canaux {
+    /// `None` : c'est l'ancien pilote.
+    unsafe fn ouvrir(appareil: HANDLE) -> Result<Option<Self>, Erreur> {
+        unsafe {
+            let mut interface = WINUSB_INTERFACE_HANDLE::default();
+            if WinUsb_Initialize(appareil, &mut interface).is_err() {
+                return Ok(None);
+            }
+            let mut c = Self { interface, entree: 0, sortie: 0, paquet: 64 };
+            for i in 0..8 {
+                let mut p = WINUSB_PIPE_INFORMATION::default();
+                if WinUsb_QueryPipe(interface, 0, i, &mut p).is_err() {
+                    break;
+                }
+                if p.PipeType == USBD_PIPE_TYPE(2) {
+                    if p.PipeId & 0x80 == 0 { c.sortie = p.PipeId } else { (c.entree, c.paquet) = (p.PipeId, p.MaximumPacketSize as usize) }
+                }
+            }
+            if c.entree == 0 || c.sortie == 0 { Err(Erreur::Protocole("canaux USB introuvables".into())) } else { Ok(Some(c)) }
+        }
+    }
+}
+
+impl Drop for Canaux {
+    fn drop(&mut self) {
+        let _ = unsafe { WinUsb_Free(self.interface) };
+    }
 }
 
 // les deux poignees ne servent qu'a travers &mut self
@@ -89,7 +131,11 @@ impl Pilote {
             let signal = CreateEventW(None, true, false, None).map_err(erreur)?;
             let acces = GENERIC_READ.0 | GENERIC_WRITE.0;
             match CreateFileW(&HSTRING::from(chemin), acces, FILE_SHARE_READ | FILE_SHARE_WRITE, None, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, None) {
-                Ok(appareil) => Ok(Self { appareil, signal }),
+                Ok(appareil) => {
+                    let mut p = Self { appareil, signal, winusb: None };
+                    p.winusb = Canaux::ouvrir(appareil)?;
+                    Ok(p)
+                }
                 Err(e) => {
                     let _ = CloseHandle(signal);
                     Err(erreur(e))
@@ -123,8 +169,13 @@ impl Pilote {
 
 impl Lien for Pilote {
     fn lire(&mut self, delai: Duration) -> Result<Vec<u8>, Erreur> {
-        let (mut b, mut o) = (vec![0; 1024], OVERLAPPED { hEvent: self.signal, ..Default::default() });
-        let r = unsafe { ReadFile(self.appareil, Some(&mut b), None, Some(&mut o)) };
+        // WinUSB ne rend la main qu'a un paquet incomplet : un paquet a la fois, sinon une fin pile se ferait attendre
+        let taille = self.winusb.as_ref().map_or(1024, |c| c.paquet);
+        let (mut b, mut o) = (vec![0; taille], OVERLAPPED { hEvent: self.signal, ..Default::default() });
+        let r = match &self.winusb {
+            Some(c) => unsafe { WinUsb_ReadPipe(c.interface, c.entree, Some(&mut b), None, Some(&o)) },
+            None => unsafe { ReadFile(self.appareil, Some(&mut b), None, Some(&mut o)) },
+        };
         let n = self.finir(r, &o, delai)?;
         b.truncate(n);
         Ok(b)
@@ -132,7 +183,10 @@ impl Lien for Pilote {
 
     fn ecrire(&mut self, d: &[u8], delai: Duration) -> Result<(), Erreur> {
         let mut o = OVERLAPPED { hEvent: self.signal, ..Default::default() };
-        let r = unsafe { WriteFile(self.appareil, Some(d), None, Some(&mut o)) };
+        let r = match &self.winusb {
+            Some(c) => unsafe { WinUsb_WritePipe(c.interface, c.sortie, d, None, Some(&o)) },
+            None => unsafe { WriteFile(self.appareil, Some(d), None, Some(&mut o)) },
+        };
         let n = self.finir(r, &o, delai)?;
         if n == d.len() { Ok(()) } else { Err(Erreur::Protocole(format!("{n} octets partis sur {}", d.len()))) }
     }
@@ -140,6 +194,7 @@ impl Lien for Pilote {
 
 impl Drop for Pilote {
     fn drop(&mut self) {
+        self.winusb = None;
         unsafe {
             let _ = CloseHandle(self.appareil);
             let _ = CloseHandle(self.signal);

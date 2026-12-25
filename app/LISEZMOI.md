@@ -21,6 +21,6 @@
 |---|---|
 | TITURBO (WinUSB) | Windows, tout seul (TITURBO 0x0607) |
 | Écran virtuel (Parsec VDD 0.45) | l'app, bouton « Installer » : fichier officiel, empreinte vérifiée, autorisation administrateur |
-| Mode normal (TI) | TI Connect CE, bouton « Télécharger » vers le site de TI |
+| Mode normal (TI) | l'app, bouton « Installer » : pilote WinUSB signé par TI, pris dans l'installateur officiel de TI Connect CE ; sinon lien vers le site de TI |
 
 Essais, version de développement seulement (lente) : `TI_SIMULER=sans-parsec` ou `sans-ti`.

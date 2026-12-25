@@ -1,6 +1,7 @@
 //! Tout ce qui se passe sans la fenetre : surveiller le branchement, verifier, installer, afficher.
 use crate::kit::{self, Etat, Verdict};
 use crate::parsec::{self, TAILLE};
+use crate::pilote_ti;
 use crate::prefs::{Prefs, VIRTUEL, noter};
 use crate::tray::{self, Icone};
 use crate::Vue;
@@ -66,6 +67,8 @@ pub struct Service {
     pertes: Vec<Instant>,
     /// depuis quand une calculatrice est branchee sans pilote
     sans_pilote: Option<Instant>,
+    /// pourquoi l'installation directe du pilote TI a echoue : on propose alors TI Connect CE
+    sans_ti: String,
     /// prochaine verification du port pendant l'affichage
     controle: Instant,
     /// calculatrice en mode normal, deja verifiee
@@ -82,7 +85,7 @@ pub struct Service {
 impl Service {
     pub fn new(commun: Arc<Commun>, dire: Dire) -> Self {
         let t = Instant::now();
-        Self { commun, dire, montre: None, en_cours: None, ecran: None, pertes: vec![], sans_pilote: None, controle: t, connue: None, refus: 0, prochain: t, titurbo_la: false, ancienne: false, arretee: false, verrou: false, erreur: None }
+        Self { commun, dire, montre: None, en_cours: None, ecran: None, pertes: vec![], sans_pilote: None, sans_ti: String::new(), controle: t, connue: None, refus: 0, prochain: t, titurbo_la: false, ancienne: false, arretee: false, verrou: false, erreur: None }
     }
 
     /// Jusqu'a [`Commande::Quitter`]. Au retour, l'USB et l'ecran virtuel sont rendus.
@@ -103,6 +106,7 @@ impl Service {
     fn obeir(&mut self, c: Commande) {
         match c {
             Commande::Installer if matches!(self.montre, Some((Vue::PiloteEcran, _))) => self.installer_ecran(),
+            Commande::Installer if matches!(self.montre, Some((Vue::Pilote, _))) => self.installer_ti(),
             Commande::Installer => self.installer(),
             Commande::Arreter => self.arretee = true,
             Commande::Demarrer => self.demarrer(),
@@ -238,6 +242,20 @@ impl Service {
         self.ecran.is_none() && self.commun.prefs.lock().unwrap().source == VIRTUEL && !parsec::pret()
     }
 
+    fn installer_ti(&mut self) {
+        self.commun.annuler.store(false, Ordering::Relaxed);
+        self.montrer(Vue::Installation, String::new());
+        let dire = self.dire.clone();
+        match pilote_ti::installer(&self.commun.annuler, |p| dire(Nouvelle::Progression(p))) {
+            Ok(oui) => noter(if oui { "pilote TI installe" } else { "installation refusee ou coupee" }),
+            Err(e) => {
+                noter(&format!("pilote TI : {e}"));
+                self.sans_ti = e;
+            }
+        }
+        self.prochain = Instant::now();
+    }
+
     fn installer_ecran(&mut self) {
         self.montrer(Vue::InstallationEcran, String::new());
         self.commun.annuler.store(false, Ordering::Relaxed);
@@ -271,7 +289,7 @@ impl Service {
                 if self.sans_pilote.get_or_insert_with(Instant::now).elapsed() < Duration::from_secs(4) {
                     return;
                 }
-                self.montrer(Vue::Pilote, String::new());
+                self.montrer(Vue::Pilote, self.sans_ti.clone());
                 self.signaler("pilote", "Ouvre TITURBO, ou installe le pilote TI");
                 return;
             }
