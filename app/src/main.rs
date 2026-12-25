@@ -9,10 +9,11 @@ mod tray;
 use prefs::{Prefs, VIRTUEL};
 use service::{Commande, Commun, Nouvelle, Service};
 use slint::{CloseRequestResponse, ComponentHandle, Model, ModelRc, Rgb8Pixel, SharedPixelBuffer, SharedString, VecModel};
+use std::cell::Cell;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use ti_screen_turbo::{Image, Priorites};
 use tray::Signal;
 use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
@@ -47,7 +48,18 @@ fn recevoir(app: &App, n: Nouvelle) {
         }
         Nouvelle::Progression(p) => app.set_progression(p),
         Nouvelle::Cadence(c) => app.set_cadence(c),
-        Nouvelle::Apercu(im) => app.set_apercu(slint::Image::from_rgb8(pixels(&im))),
+        Nouvelle::Apercu(derniere) => {
+            // 60 par seconde au plus ; d'ici la, une image plus recente prend la place
+            thread_local!(static MONTREE: Cell<Option<Instant>> = const { Cell::new(None) });
+            let attente = MONTREE.get().map_or(Duration::ZERO, |t| Duration::from_micros(16_600).saturating_sub(t.elapsed()));
+            let faible = app.as_weak();
+            let montrer = move || {
+                let (Some(app), Some(im)) = (faible.upgrade(), derniere.lock().unwrap().take()) else { return };
+                MONTREE.set(Some(Instant::now()));
+                app.set_apercu(slint::Image::from_rgb8(pixels(&im)));
+            };
+            if attente.is_zero() { montrer() } else { slint::Timer::single_shot(attente, montrer) }
+        }
     }
 }
 
@@ -220,7 +232,7 @@ fn apercus(dossier: std::path::PathBuf) -> Result<(), Box<dyn std::error::Error>
     let s = |n: &str, t: &str| Source { nom: n.into(), taille: t.into() };
     app.set_sources(ModelRc::new(VecModel::from(vec![s("Écran virtuel", "960 × 720"), s("Écran 1", "2560 × 1440"), s("Écran 2", "1920 × 1080")])));
     app.set_cadence(60);
-    recevoir(&app, Nouvelle::Apercu(Image::dessiner(|x, y| ti_screen_turbo::couleur((x * 255 / 319) as u8, (y * 255 / 239) as u8, 140))));
+    recevoir(&app, Nouvelle::Apercu(Arc::new(Mutex::new(Some(Image::dessiner(|x, y| ti_screen_turbo::couleur((x * 255 / 319) as u8, (y * 255 / 239) as u8, 140)))))));
     let etapes: &[&str] = &["prgm", "A", "entrer", "→", "TITURBO", "entrer"];
     let mut vues: Vec<(&str, Page, Vue, &str)> = vec![("source", Page::Source, Vue::Direct, ""), ("reglages", Page::Reglages, Vue::Direct, "")];
     for (n, v, m) in [("attente", Vue::Attente, ""), ("pilote", Vue::Pilote, "Installe TI Connect CE"), ("installer", Vue::Installer, ""), ("remplacer", Vue::Remplacer, "arTIfiCE s'installe sous ce nom"),

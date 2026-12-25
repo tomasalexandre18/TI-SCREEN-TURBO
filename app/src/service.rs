@@ -33,7 +33,8 @@ pub enum Nouvelle {
     Vue(Vue, String, &'static [&'static str]),
     Progression(f32),
     Cadence(i32),
-    Apercu(Image),
+    /// la derniere image a montrer : la fenetre la prend quand elle est prete, sans file d'attente
+    Apercu(Arc<Mutex<Option<Image>>>),
 }
 
 /// Partage entre la fenetre et le service.
@@ -318,14 +319,15 @@ impl Service {
         let r = self.source().and_then(|s| {
             let entree = self.en_cours.as_ref().unwrap().direct.entree();
             let (commun, dire) = (self.commun.clone(), self.dire.clone());
-            let mut dernier: Option<Instant> = None;
+            let derniere = Arc::new(Mutex::new(None));
             Capture::lancer(s, move |im| {
                 // l'apercu ne coute rien quand la fenetre est fermee
-                if commun.visible.load(Ordering::Relaxed) && dernier.is_none_or(|d| d.elapsed() > Duration::from_millis(66)) {
-                    dernier = Some(Instant::now());
-                    dire(Nouvelle::Apercu(im.clone()));
-                }
+                let copie = commun.visible.load(Ordering::Relaxed).then(|| im.clone());
+                // la calculatrice d'abord
                 entree.montrer(im);
+                if copie.is_some() && std::mem::replace(&mut *derniere.lock().unwrap(), copie).is_none() {
+                    dire(Nouvelle::Apercu(derniere.clone()));
+                }
             })
         });
         match r {
