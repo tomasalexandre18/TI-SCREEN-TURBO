@@ -59,8 +59,8 @@ pub struct Service {
     montre: Option<(Vue, String)>,
     en_cours: Option<EnCours>,
     ecran: Option<EcranVirtuel>,
-    /// derniere fois ou l'ecran virtuel servait
-    ecran_utile: Instant,
+    /// prochaine verification du port pendant l'affichage
+    controle: Instant,
     /// calculatrice en mode normal, deja verifiee
     connue: Option<(String, Verdict)>,
     refus: u32,
@@ -72,12 +72,10 @@ pub struct Service {
     erreur: Option<String>,
 }
 
-const ECRAN_GARDE: Duration = Duration::from_secs(10);
-
 impl Service {
     pub fn new(commun: Arc<Commun>, dire: Dire) -> Self {
         let t = Instant::now();
-        Self { commun, dire, montre: None, en_cours: None, ecran: None, ecran_utile: t, connue: None, refus: 0, prochain: t, titurbo_la: false, ancienne: false, pause: false, verrou: false, erreur: None }
+        Self { commun, dire, montre: None, en_cours: None, ecran: None, controle: t, connue: None, refus: 0, prochain: t, titurbo_la: false, ancienne: false, pause: false, verrou: false, erreur: None }
     }
 
     /// Jusqu'a [`Commande::Quitter`]. Au retour, l'USB et l'ecran virtuel sont rendus.
@@ -135,16 +133,18 @@ impl Service {
 
     fn tour(&mut self) {
         self.suivre();
-        if self.en_cours.is_some() {
-            self.ecran_utile = Instant::now();
+        if self.en_cours.is_some() && Instant::now() < self.controle {
             return;
         }
-        if self.pause || self.verrou {
-            self.ecran_utile = Instant::now();
-        } else if self.ecran.is_some() && self.ecran_utile.elapsed() > ECRAN_GARDE {
-            self.rendre_ecran();
-        }
+        self.controle = Instant::now() + Duration::from_millis(500);
         let la = ti_screen_turbo::port().is_some();
+        if !la {
+            // debranchee ou TITURBO quitte, meme si rien n'etait en train de partir : l'ecran virtuel ne doit pas rester
+            self.couper();
+            self.rendre_ecran();
+        } else if self.en_cours.is_some() {
+            return;
+        }
         if la && !self.titurbo_la && !self.commun.prefs.lock().unwrap().au_branchement {
             self.pause = true;
         }

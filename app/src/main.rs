@@ -153,7 +153,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let (a, ch) = (app.as_weak(), changer.clone());
         app.on_priorites(move |l, f, n| {
             let a = a.unwrap();
-            (a.set_latence(l), a.set_fluidite(f), a.set_nettete(n));
+            a.set_latence(l);
+            a.set_fluidite(f);
+            a.set_nettete(n);
             ch(&|p| p.priorites = Priorites { latence: l as u8, fluidite: f as u8, nettete: n as u8 }, Some(Commande::Priorites));
         });
         let (a, ch) = (app.as_weak(), changer.clone());
