@@ -40,6 +40,14 @@ fn se_presenter() {
         Path::new(&d).join("ti-screen-turbo.png").display(), exe.display()));
 }
 
+/// Pour le journal : le systeme, le bureau, et Wayland ou X11.
+pub fn version() -> String {
+    let f = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
+    let nom = f.lines().find_map(|l| l.strip_prefix("PRETTY_NAME=")).unwrap_or("Linux").trim_matches('"');
+    let var = |n| std::env::var(n).unwrap_or_default();
+    format!("{nom}, {} {}, {}", var("XDG_CURRENT_DESKTOP"), var("KDE_SESSION_VERSION"), var("XDG_SESSION_TYPE"))
+}
+
 pub const RELANCE: &str = "--relance";
 
 pub fn curl() -> Command {

@@ -52,6 +52,7 @@ body:
     attributes:
       label: Log
       description: |
+        Optional. **It will be public**, like the rest of the issue: have a look at it first. It holds the app and system versions, the calculator model, what the app did and its errors.
         Drop the file here:
         - Windows: `%LOCALAPPDATA%\TI-SCREEN-TURBO\journal.txt`
         - Linux: `~/.local/share/ti-screen-turbo/journal.txt`

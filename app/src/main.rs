@@ -159,6 +159,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let faible = app.as_weak();
     let dire = Arc::new(move |n| { let _ = faible.upgrade_in_event_loop(move |a| recevoir(&a, n)); });
+    let sorte = match systeme::sorte() {
+        maj::Sorte::Installateur => "Setup",
+        maj::Sorte::Fichier(_) if cfg!(windows) => "Portable",
+        maj::Sorte::Fichier(_) => "AppImage",
+        maj::Sorte::Paquet => "paquet",
+    };
+    prefs::noter(&format!("TI-SCREEN-TURBO {} ({sorte}), {}", env!("CARGO_PKG_VERSION"), systeme::version()));
     maj::surveiller(commun.clone(), dire.clone());
     let d = dire.clone();
     app.on_mettre_a_jour(move || maj::installer(d.clone()));

@@ -334,7 +334,11 @@ impl Service {
             }
             self.montrer(Vue::Verification, if self.prise { occupee().into() } else if self.refus > 1 { t("Exit the running program").into() } else { String::new() });
             match ti_gestion::Calculatrice::ouvrir(&chemin).and_then(|mut ti| kit::verifier(&mut ti)) {
-                Ok(v) => (self.connue, self.refus, self.prise) = (Some((chemin, v)), 0, false),
+                Ok(v) => {
+                    // sans son identifiant : le journal se joint aux issues
+                    noter(&format!("{}, OS {}, {:?}", v.infos.modele, v.infos.os, v.etat));
+                    (self.connue, self.refus, self.prise) = (Some((chemin, v)), 0, false);
+                }
                 // occupee, en examen, ou a peine branchee : sans insister
                 Err(e) => {
                     let prise = e == ti_gestion::Erreur::Prise;

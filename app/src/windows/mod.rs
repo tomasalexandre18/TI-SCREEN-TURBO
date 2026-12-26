@@ -19,6 +19,18 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, SW_SHOWNORMAL, SetForegroundWindow};
 use windows::core::{HSTRING, w};
 
+/// Pour le journal : `Windows 26100.4652`.
+pub fn version() -> String {
+    let cle = w!("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion");
+    let (mut texte, mut n) = ([0u16; 16], 32u32);
+    let (mut ubr, mut quatre) = (0u32, 4u32);
+    unsafe {
+        let _ = RegGetValueW(HKEY_LOCAL_MACHINE, cle, w!("CurrentBuildNumber"), RRF_RT_REG_SZ, None, Some(texte.as_mut_ptr().cast()), Some(&mut n));
+        let _ = RegGetValueW(HKEY_LOCAL_MACHINE, cle, w!("UBR"), RRF_RT_REG_DWORD, None, Some((&raw mut ubr).cast()), Some(&mut quatre));
+    }
+    format!("Windows {}.{ubr}", String::from_utf16_lossy(&texte).trim_end_matches('\0'))
+}
+
 pub const RELANCE: &str = "--relance";
 
 /// Un outil de Windows, sans console.
@@ -135,4 +147,12 @@ pub fn mettre_au_demarrage(oui: bool) {
             let _ = RegSetKeyValueW(HKEY_CURRENT_USER, DEMARRAGE, NOM, REG_SZ.0, Some(v.as_ptr().cast()), (v.len() as u32 + 1) * 2);
         }
     }
+}
+
+#[test]
+fn version_lisible() {
+    let v = version();
+    let (a, b) = v.strip_prefix("Windows ").and_then(|v| v.split_once('.')).unwrap();
+    assert!(a.parse::<u32>().unwrap() >= 10240 && b.parse::<u32>().is_ok(), "{v}");
+    println!("{v}");
 }
