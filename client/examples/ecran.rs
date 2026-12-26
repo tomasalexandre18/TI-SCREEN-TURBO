@@ -17,9 +17,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("capture en {} ms", t.elapsed().as_millis());
     std::thread::sleep(Duration::from_secs_f32(secondes));
     println!("present : {:?}", v.as_ref().map(|v| v.present()));
-    let (n, im) = &*vues.lock().unwrap();
-    println!("{n} images, {:.1} par seconde", *n as f32 / secondes);
-    if let (Some(f), Some(im)) = (a.get(1), im) {
+    // rendu tout de suite : la capture en a besoin pour finir
+    let (n, im) = { let r = vues.lock().unwrap(); (r.0, r.1.clone()) };
+    println!("{n} images, {:.1} par seconde", n as f32 / secondes);
+    if let (Some(f), Some(im)) = (a.get(1), &im) {
         let mut o = b"P6 320 240 255\n".to_vec();
         for i in 0..320 * 240 {
             let p = im.colonnes()[i % 320 * 240 + i / 320] as u32;

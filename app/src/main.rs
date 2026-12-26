@@ -127,6 +127,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     langue::choisir(&prefs.langue);
     let commun = Arc::new(Commun { prefs: Mutex::new(prefs), visible: AtomicBool::new(false), annuler: AtomicBool::new(false), virtuel: Mutex::default() });
     let (ordres, commandes) = channel();
+    // relie la fenetre a son icone, sous Linux
+    let _ = slint::set_xdg_app_id("ti-screen-turbo");
     let app = App::new()?;
     {
         let p = commun.prefs.lock().unwrap();
