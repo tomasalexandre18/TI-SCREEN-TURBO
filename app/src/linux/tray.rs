@@ -105,7 +105,7 @@ pub fn notifier(texte: &str) {
     let texte = texte.to_string();
     std::thread::spawn(move || -> zbus::Result<()> {
         let c = Connection::session()?;
-        let details = HashMap::from([("desktop-entry", Value::from("ti-screen-turbo"))]);
+        let details = HashMap::from([("desktop-entry", Value::from(crate::systeme::fiche()))]);
         let p = zbus::blocking::Proxy::new(&c, "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications")?;
         let suites = p.receive_all_signals()?;
         let r = c.call_method(Some("org.freedesktop.Notifications"), "/org/freedesktop/Notifications", Some("org.freedesktop.Notifications"), "Notify",

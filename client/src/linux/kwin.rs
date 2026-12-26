@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use wayland_client::protocol::{wl_callback, wl_output, wl_registry};
 use wayland_client::{Connection, Dispatch, Proxy, QueueHandle, WEnum, event_created_child};
 use wayland_protocols_plasma::output_order::v1::client::kde_output_order_v1 as rang;
@@ -142,7 +142,16 @@ impl Flux {
     }
 
     fn ouvrir(demander: impl FnOnce(&cast::ZkdeScreencastUnstableV1, &[(wl_output::WlOutput, Sortie)], &QueueHandle<Etat>) -> Result<flux::ZkdeScreencastStreamUnstableV1, String>) -> Result<Self, String> {
-        let Bureau { connexion, mut file, mut etat } = Bureau::ouvrir()?;
+        // KWin avant la 6.8 met jusqu'a 3 s a reconnaitre un programme tout juste installe
+        let kde = std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|b| b.split(':').any(|b| b == "KDE"));
+        let debut = Instant::now();
+        let Bureau { connexion, mut file, mut etat } = loop {
+            let b = Bureau::ouvrir()?;
+            if b.etat.cast.is_some() || !kde || debut.elapsed() > Duration::from_secs(5) {
+                break b;
+            }
+            std::thread::sleep(Duration::from_millis(400));
+        };
         let poignee = file.handle();
         let c = etat.cast.clone().filter(|c| c.version() >= 2).ok_or("KDE Plasma is required")?;
         let (envoi, reponse) = channel();

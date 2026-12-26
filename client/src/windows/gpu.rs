@@ -234,7 +234,11 @@ mod tests {
     #[test]
     fn reduction() {
         for genre in [D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP] {
-            let r = Reducteur::new(None, genre).unwrap();
+            // un PC sans carte graphique n'a que l'emulation
+            let r = match Reducteur::new(None, genre) {
+                Err(_) if genre == D3D_DRIVER_TYPE_HARDWARE => continue,
+                r => r.unwrap(),
+            };
             for (l, h) in [(960, 720), (2560, 1440), (1920, 1080), (3840, 2160), (1366, 768), (300, 200)] {
                 let src = hasard(l * h);
                 let t = texture(&r, Some(&src), l, h, D3D11_USAGE_DEFAULT);

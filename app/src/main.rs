@@ -130,7 +130,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app = App::new()?;
     app.set_linux(cfg!(target_os = "linux"));
     // relie la fenetre a son icone, sous Linux ; sans effet avant la premiere fenetre
-    let _ = slint::set_xdg_app_id("ti-screen-turbo");
+    #[cfg(target_os = "linux")]
+    let _ = slint::set_xdg_app_id(systeme::fiche());
     {
         let p = commun.prefs.lock().unwrap();
         app.set_latence(p.priorites.latence.into());

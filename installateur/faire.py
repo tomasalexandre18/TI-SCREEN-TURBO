@@ -1,6 +1,6 @@
-# Fabrique sortie/TI-SCREEN-TURBO-Setup.exe. Usage : python faire.py
+# Fabrique sortie/TI-SCREEN-TURBO-Setup.exe, et le meme programme sans installation, -Portable.exe. Usage : python faire.py
 # L'exe distribue differe de `cargo build` : tout processeur 64 bits recent, rien a installer a cote, aucun chemin de ce PC.
-import os, re, subprocess, sys
+import os, re, shutil, subprocess, sys
 from pathlib import Path
 
 ici = Path(__file__).resolve().parent
@@ -27,5 +27,6 @@ for dll in (b'vcruntime140', b'msvcp140', b'api-ms-win-crt'):
 
 iscc = Path(os.environ['ProgramFiles(x86)']) / 'Inno Setup 6/ISCC.exe'
 subprocess.run([iscc, '/Qp', f'/DVersion={version}', f'/DBinaire={exe}', ici / 'installateur.iss'], check=True)
-s = ici / 'sortie/TI-SCREEN-TURBO-Setup.exe'
-print(s, f'{s.stat().st_size / 1e6:.1f} Mo')
+shutil.copy(exe, ici / 'sortie/TI-SCREEN-TURBO-Portable.exe')
+for s in sorted((ici / 'sortie').glob('*.exe')):
+    print(s, f'{s.stat().st_size / 1e6:.1f} Mo')

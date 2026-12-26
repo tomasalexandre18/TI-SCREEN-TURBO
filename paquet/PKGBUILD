@@ -19,8 +19,5 @@ build() {
 
 # KWin < 6.8 ne donne ecran et clavier qu'au programme dont le .desktop a le chemin complet
 package() {
-  install -Dm755 "$srcdir/target/release/TI-SCREEN-TURBO" "$pkgdir/usr/bin/ti-screen-turbo"
-  install -Dm644 "$_racine/paquet/70-ti-screen-turbo.rules" "$pkgdir/usr/lib/udev/rules.d/70-ti-screen-turbo.rules"
-  install -Dm644 "$_racine/paquet/ti-screen-turbo.desktop" "$pkgdir/usr/share/applications/ti-screen-turbo.desktop"
-  install -Dm644 "$_racine/installateur/icone.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/ti-screen-turbo.png"
+  "$_racine/paquet/poser.sh" "$srcdir/target/release/TI-SCREEN-TURBO" "$pkgdir"
 }

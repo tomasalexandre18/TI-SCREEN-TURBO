@@ -12,7 +12,7 @@
 
 - `--apercu DOSSIER LANGUE` : une image de chaque écran, sans calculatrice.
 - `fichiers/clibs.8xg` : bibliothèques C de la CE (https://github.com/CE-Programming/toolchain).
-- Compilé pour ce processeur (`.cargo/config.toml`) : à changer avant de donner l'exe à quelqu'un.
+- Compilé pour ce processeur (`.cargo/config.toml`)  : ne jamais donner cet exe, prendre ceux de `../paquet/LISEZMOI.md`.
 - `%LOCALAPPDATA%\TI-SCREEN-TURBO\journal.txt` : ce que l'app a fait, avec l'heure.
 
 ## Pilotes

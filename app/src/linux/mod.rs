@@ -17,6 +17,27 @@ fn prise() -> PathBuf {
     std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from).join("ti-screen-turbo.sock")
 }
 
+/// Le fichier a lancer. Une AppImage tourne depuis un dossier qui change a chaque fois.
+fn programme() -> Option<PathBuf> {
+    std::env::var_os("APPIMAGE").map(PathBuf::from).filter(|p| p.is_absolute()).or_else(|| std::env::current_exe().ok())
+}
+
+/// Le nom de la fiche `.desktop` de l'app : le bureau y trouve l'icone, et KWin le droit de creer un ecran.
+pub fn fiche() -> &'static str {
+    if std::env::var_os("APPIMAGE").is_some() { "ti-screen-turbo-appimage" } else { "ti-screen-turbo" }
+}
+
+/// KWin avant la 6.8 cherche une fiche qui a le chemin exact du programme. Un paquet l'installe ; une AppImage la refait
+/// a chaque lancement.
+fn se_presenter() {
+    let (Some(d), Ok(exe)) = (std::env::var_os("APPDIR").filter(|_| std::env::var_os("APPIMAGE").is_some()), std::env::current_exe()) else { return };
+    let dossier = maison("XDG_DATA_HOME", ".local/share").join("applications");
+    let _ = std::fs::create_dir_all(&dossier);
+    let _ = std::fs::write(dossier.join(format!("{}.desktop", fiche())), format!(
+        "[Desktop Entry]\nType=Application\nName=TI-SCREEN-TURBO\nNoDisplay=true\nIcon={}\nExec={}\nX-KDE-Wayland-Interfaces=zkde_screencast_unstable_v1,org_kde_kwin_fake_input\n",
+        Path::new(&d).join("ti-screen-turbo.png").display(), exe.display()));
+}
+
 /// Garde la place de l'app : une seule a la fois.
 pub struct Seule;
 
@@ -43,6 +64,7 @@ pub fn commencer(args: &[String]) -> Option<Seule> {
         return None;
     }
     fin_de_session();
+    se_presenter();
     let _ = std::fs::remove_file(prise());
     if let Ok(ecoute) = UnixListener::bind(prise()) {
         std::thread::spawn(move || {
@@ -129,7 +151,7 @@ pub fn premier_plan() {
     const SCRIPT: &str = r#"
 const virtuel = "Virtual-TI-SCREEN-TURBO";
 function placer(w) {
-    if (w.resourceClass != "ti-screen-turbo" || !w.normalWindow) return;
+    if (!w.resourceClass.startsWith("ti-screen-turbo") || !w.normalWindow) return;
     const autre = workspace.screens.find(s => s.name != virtuel);
     if (autre && w.output && w.output.name == virtuel) workspace.sendClientToScreen(w, autre);
     workspace.activeWindow = w;
@@ -168,7 +190,7 @@ pub fn mettre_au_demarrage(oui: bool) {
     let f = lanceur();
     if !oui {
         let _ = std::fs::remove_file(f);
-    } else if let (Ok(exe), Some(d)) = (std::env::current_exe(), f.parent()) {
+    } else if let (Some(exe), Some(d)) = (programme(), f.parent()) {
         let _ = std::fs::create_dir_all(d);
         // suffixe pose par Linux quand le paquet a ete mis a jour depuis le lancement
         let exe = exe.to_string_lossy();

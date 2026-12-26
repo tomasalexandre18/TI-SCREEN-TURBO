@@ -53,14 +53,17 @@ impl Liaison {
         c.display().get_registry(&file.handle(), ());
         let mut etat = Etat::default();
         file.roundtrip(&mut etat).ok()?;
-        let faux = etat.0.clone().filter(|f| f.version() >= 6)?;
+        let faux = etat.0.clone().filter(|f| f.version() >= 4)?;
         faux.authenticate("TI-SCREEN-TURBO".into(), "Calculator keys".into());
         Some(Self { file, etat, faux })
     }
 
     fn envoyer(&mut self, entrees: &[Entree]) -> bool {
+        // avant la version 6, KWin ne sait pas taper une lettre
+        let lettres = self.faux.version() >= 6;
         for &e in entrees {
             match e {
+                Entree::Touche(Position { code: LETTRE.., .. }, _) | Entree::Lettre(..) if !lettres => {}
                 Entree::Touche(Position { code, .. }, x) if code >= LETTRE => self.faux.keyboard_keysym((code - LETTRE) as u32, x as u32),
                 Entree::Touche(p, x) => self.faux.keyboard_key(touche(p), x as u32),
                 Entree::Lettre(c, x) => self.faux.keyboard_keysym(symbole(c), x as u32),

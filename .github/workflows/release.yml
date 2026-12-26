@@ -1,0 +1,142 @@
+# Un tag `vX.Y.Z` fabrique tous les paquets et les publie. Rien d'autre ne lance ce fichier.
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]*']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Le tag, l'app et le paquet Arch ont la même version
+        run: |
+          app=$(sed -n 's/^version = "\(.*\)"/\1/p' app/Cargo.toml | head -1)
+          arch=$(sed -n 's/^pkgver=//p' paquet/PKGBUILD)
+          echo "tag $GITHUB_REF_NAME, app $app, Arch $arch"
+          [ "$GITHUB_REF_NAME" = "v$app" ] && [ "$arch" = "$app" ]
+
+  windows:
+    needs: version
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Essais
+        run: |
+          for d in gestion client app; do (cd $d && cargo test --locked); done
+      - name: Portable et installeur
+        run: python installateur/faire.py --locked
+      - name: Il s'installe et répond
+        shell: pwsh
+        run: |
+          Start-Process installateur/sortie/TI-SCREEN-TURBO-Setup.exe '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\TI-SCREEN-TURBO\TI-SCREEN-TURBO.exe"
+          $p = Start-Process $exe --quitter -Wait -PassThru
+          if ($p.ExitCode) { exit 1 }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: installateur/sortie/*.exe
+          if-no-files-found: error
+
+  arch:
+    needs: version
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Paquet
+        run: |
+          pacman -Syu --noconfirm
+          # makepkg refuse root
+          useradd -m fabrique
+          echo 'fabrique ALL=(ALL) NOPASSWD: /usr/bin/pacman' > /etc/sudoers.d/fabrique
+          chown -R fabrique .
+          cd paquet
+          runuser -u fabrique -- env HOME=/home/fabrique makepkg -s --noconfirm
+      - name: Il s'installe et répond
+        run: |
+          pacman -U --noconfirm paquet/*.pkg.tar.zst
+          ti-screen-turbo --quitter
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: arch
+          path: paquet/*.pkg.tar.zst
+          if-no-files-found: error
+
+  # sur le plus ancien des systemes vises : le meme programme va sur tous les autres
+  linux:
+    needs: version
+    runs-on: ubuntu-24.04
+    container: ubuntu:24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: paquet/preparer.sh
+      - name: Essais
+        run: |
+          for d in gestion client app; do (cd $d && ~/.cargo/bin/cargo test --locked); done
+      - run: paquet/deb.sh
+      - run: paquet/appimage.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux
+          path: paquet/sortie/*
+          if-no-files-found: error
+
+  linux-essai:
+    needs: linux
+    strategy:
+      matrix:
+        systeme: ['debian:13', 'ubuntu:24.04', 'ubuntu:26.04']
+    name: ${{ matrix.systeme }}
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.systeme }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: linux }
+      - name: Ils s'installent et répondent
+        run: |
+          apt-get update -q
+          apt-get install -qy --no-install-recommends ./*.deb
+          ti-screen-turbo --quitter
+          chmod +x ./*.AppImage
+          ./*.AppImage --appimage-extract-and-run --quitter
+
+  # seulement si tout le reste a réussi
+  publier:
+    needs: [windows, arch, linux-essai]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: fichiers
+          merge-multiple: true
+      - name: Publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd fichiers
+          sha256sum * | tee SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "TI-SCREEN-TURBO ${GITHUB_REF_NAME#v}" *

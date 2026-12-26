@@ -1,6 +1,6 @@
 # Installateur
 
-`python faire.py` fabrique `sortie/TI-SCREEN-TURBO-Setup.exe`. Il faut Inno Setup 6. La version vient de `app/Cargo.toml`.
+`python faire.py` fabrique dans `sortie/` l'installeur (`-Setup.exe`) et le même programme sans installation (`-Portable.exe`). Il faut Inno Setup 6. La version vient de `app/Cargo.toml`.
 
 - Installe pour l'utilisateur seul, sans demande administrateur ; anglais ou français selon Windows.
 - Ferme proprement l'app ouverte (`--quitter`) avant une mise à jour ou une désinstallation.
