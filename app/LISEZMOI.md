@@ -7,6 +7,7 @@
 | `ui/app.slint` | la fenêtre (Slint, dessinée par wgpu) |
 | `src/service.rs` | surveille, vérifie, installe, affiche ; tourne fenêtre fermée |
 | `src/kit.rs` | ce qui doit être sur la calculatrice ; télécharge arTIfiCE 2.1 et contrôle son empreinte |
+| `src/apropos.rs` | page « À propos » ; `fichiers/licences.txt` est fait par `../paquet/licences.py` |
 | `src/tray.rs` | icône, menu, notifications, verrouillage du PC |
 | `src/prefs.rs` | réglages (`%LOCALAPPDATA%\TI-SCREEN-TURBO`), démarrage avec Windows |
 

@@ -1,5 +1,6 @@
 //! La fenetre de TI-SCREEN-TURBO. Tout le travail est dans [`service`], qui tourne fenetre fermee.
 #![windows_subsystem = "windows"]
+mod apropos;
 mod kit;
 mod langue;
 mod prefs;
@@ -96,6 +97,8 @@ fn montrer_langues(app: &App, code: &str) {
     let (noms, choisie) = langue::liste(code);
     app.set_langues(ModelRc::new(VecModel::from_iter(noms.into_iter().map(SharedString::from))));
     app.set_langue(choisie as i32);
+    app.set_version(env!("CARGO_PKG_VERSION").into());
+    app.set_attributions(ModelRc::new(VecModel::from(apropos::attributions())));
 }
 
 fn ouvrir(app: &App, commun: &Commun) {
@@ -207,6 +210,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let envoyer = |o: &Sender<Commande>, c: fn() -> Commande| { let o = o.clone(); move || { let _ = o.send(c()); } };
         app.on_installer(envoyer(&ordres, || Commande::Installer));
         app.on_telecharger(systeme::page_ti);
+        app.on_ouvrir_lien(|a| systeme::ouvrir(&a));
+        app.on_ouvrir_code(|| systeme::ouvrir(apropos::SOURCES));
+        app.on_ouvrir_licences(apropos::ouvrir_licences);
         app.on_arreter(envoyer(&ordres, || Commande::Arreter));
         app.on_demarrer(envoyer(&ordres, || Commande::Demarrer));
         let c = commun.clone();
@@ -258,7 +264,7 @@ fn apercus(dossier: std::path::PathBuf, langue: &str) -> Result<(), Box<dyn std:
     recevoir(&app, Nouvelle::Apercu(Arc::new(Mutex::new(Some(Image::dessiner(|x, y| ti_screen_turbo::couleur((x * 255 / 319) as u8, (y * 255 / 239) as u8, 140)))))));
     // le cas le plus long
     let etapes = vec!["2nde", "0", "→", "Asm(", "→", "prgm", "TITURBO", "entrer"];
-    let mut vues: Vec<(&str, Page, Vue, &str)> = vec![("source", Page::Source, Vue::Direct, ""), ("reglages", Page::Reglages, Vue::Direct, "")];
+    let mut vues: Vec<(&str, Page, Vue, &str)> = vec![("source", Page::Source, Vue::Direct, ""), ("reglages", Page::Reglages, Vue::Direct, ""), ("apropos", Page::Apropos, Vue::Direct, "")];
     for (n, v, m) in [("attente", Vue::Attente, ""), ("pilote", Vue::Pilote, ""), ("pilote-manuel", Vue::Pilote, "Download failed"), ("pilote-ecran", Vue::PiloteEcran, ""), ("installation-ecran", Vue::InstallationEcran, ""), ("occupee", Vue::Verification, "Close TI Connect CE"), ("installer", Vue::Installer, ""), ("remplacer", Vue::Remplacer, "arTIfiCE is installed under this name"),
         ("installation", Vue::Installation, ""), ("echec", Vue::Echec, "The calculator was unplugged"), ("prete", Vue::Prete, ""), ("direct", Vue::Direct, ""), ("arretee", Vue::Arretee, "")] {
         vues.push((n, Page::Accueil, v, m));

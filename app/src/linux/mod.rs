@@ -145,6 +145,13 @@ pub fn telecharger(adresse: &str, vers: &Path) -> bool {
 /// Rien a telecharger chez TI sous Linux.
 pub fn page_ti() {}
 
+/// Une page web ou un fichier, dans le programme habituel.
+pub fn ouvrir(cible: &str) {
+    if let Ok(mut c) = Command::new("xdg-open").arg(cible).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() {
+        std::thread::spawn(move || c.wait());
+    }
+}
+
 /// Wayland ne laisse pas une app se mettre devant, ni choisir son ecran : KWin le fait pour elle.
 /// Jamais sur l'ecran virtuel, trop petit pour la fenetre.
 pub fn premier_plan() {

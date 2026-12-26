@@ -41,6 +41,8 @@ jobs:
           for d in gestion app; do (cd $d && cargo test --locked); done
           # certains essais du client suivent la cadence de 60 images/s
           cd client && cargo test --locked --release
+      - name: Licences à jour
+        run: python paquet/licences.py --verifier
       - name: Portable et installeur
         run: python installateur/faire.py --locked
       - name: Il s'installe et répond

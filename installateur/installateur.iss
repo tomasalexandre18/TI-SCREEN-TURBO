@@ -39,6 +39,7 @@ Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 
 [Files]
 Source: "{#Binaire}"; DestDir: "{app}"; DestName: "{#Exe}"; Flags: ignoreversion
+Source: "..\app\fichiers\licences.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{userprograms}\{#App}"; Filename: "{app}\{#Exe}"

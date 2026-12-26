@@ -266,3 +266,27 @@ msgstr "{} images/s"
 
 msgid "{}, OS {}"
 msgstr "{}, système {}"
+
+msgid "About"
+msgstr "À propos"
+
+msgid "All licenses"
+msgstr "Toutes les licences"
+
+msgid "Back"
+msgstr "Retour"
+
+msgid "Downloaded, not included"
+msgstr "Téléchargé, non inclus"
+
+msgid "Independent project, not affiliated with or endorsed by Texas Instruments, Parsec, Unity or any other company named here. Trademarks belong to their owners."
+msgstr "Projet indépendant, ni affilié à Texas Instruments, Parsec, Unity ou aux autres entreprises citées, ni approuvé par elles. Les marques appartiennent à leurs propriétaires."
+
+msgid "Proprietary"
+msgstr "Propriétaire"
+
+msgid "Source code"
+msgstr "Code source"
+
+msgid "Website"
+msgstr "Site"

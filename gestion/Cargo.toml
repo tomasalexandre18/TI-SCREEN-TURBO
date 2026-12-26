@@ -1,6 +1,7 @@
 [package]
 name = "ti-gestion"
 version = "0.1.0"
+license = "GPL-3.0-only"
 edition = "2024"
 description = "Fichiers et informations d'une TI-83 Premium CE / 84 Plus CE par USB, sans TI Connect"
 

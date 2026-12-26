@@ -18,7 +18,9 @@ subprocess.run(['cargo', 'build', '--release', '--target', CIBLE, *sys.argv[1:]]
 exe = app / 'target' / CIBLE / 'release' / 'TI-SCREEN-TURBO.exe'
 d = exe.read_bytes().lower()
 nom = maison.name.lower()
-restes = [m.start() for t in (nom.encode(), nom.encode('utf-16-le')) for m in re.finditer(re.escape(t), d)]
+# le dossier personnel, pas le nom seul : il peut etre dans les licences
+chemins = [f'{s}{nom}{s}' for s in '\\/']
+restes = [m.start() for c in chemins for t in (c.encode(), c.encode('utf-16-le')) for m in re.finditer(re.escape(t), d)]
 if restes:
     sys.exit(f'{len(restes)} fois le nom du dossier personnel dans l\'exe, par exemple : ' + repr(d[max(0, restes[0] - 60):restes[0] + 80]))
 for dll in (b'vcruntime140', b'msvcp140', b'api-ms-win-crt'):

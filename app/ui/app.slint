@@ -1,9 +1,10 @@
-import { Button, CheckBox, ComboBox, Palette, ProgressIndicator, Slider } from "std-widgets.slint";
+import { Button, CheckBox, ComboBox, Palette, ProgressIndicator, ScrollView, Slider } from "std-widgets.slint";
 
 export enum Vue { attente, pilote, pilote-ecran, installation-ecran, verification, installer, mettre-a-jour, ancienne, remplacer, installation, echec, non-gere, prete, direct, arretee, verrouille }
-export enum Page { accueil, source, reglages }
+export enum Page { accueil, source, reglages, apropos }
 
 export struct Source { nom: string, taille: string }
+export struct Attribution { nom: string, auteur: string, licence: string, note: string, adresse: string }
 
 component Titre inherits Text {
     font-size: 28px;
@@ -156,7 +157,11 @@ export component App inherits Window {
     in property <int> touches;
     in property <[string]> langues;
     in property <int> langue;
+    in property <string> version;
+    in property <[Attribution]> attributions;
     property <int> choisie;
+    /// d'ou l'on vient quand on ouvre « A propos »
+    property <Page> retour;
 
     callback ouvrir-sources();
     callback montrer(int);
@@ -171,6 +176,9 @@ export component App inherits Window {
     callback changer-touches(int);
     callback changer-langue(int);
     callback quitter();
+    callback ouvrir-lien(string);
+    callback ouvrir-code();
+    callback ouvrir-licences();
 
     pure function est(l: int, f: int, n: int) -> bool { latence == l && fluidite == f && nettete == n }
 
@@ -293,6 +301,43 @@ export component App inherits Window {
                     Option { nom: @tr("Language"); ComboBox { accessible-label: @tr("Language"); width: 170px; model: langues; current-index: langue; selected => { changer-langue(self.current-index); } } }
                 }
             }
+
+            if page == Page.apropos: ScrollView {
+                VerticalLayout {
+                    padding: 24px;
+                    padding-right: 36px;
+                    spacing: 14px;
+                    HorizontalLayout {
+                        spacing: 12px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            Text { text: "TI-SCREEN-TURBO " + version; font-size: 20px; font-weight: 600; }
+                            Text { text: "© 2026 Alexandre TOMAS · GPL-3.0"; }
+                        }
+                        VerticalLayout { alignment: center; Button { text: @tr("Source code"); clicked => { ouvrir-code(); } } }
+                        VerticalLayout { alignment: center; Button { text: @tr("All licenses"); clicked => { ouvrir-licences(); } } }
+                    }
+                    Text {
+                        text: @tr("Independent project, not affiliated with or endorsed by Texas Instruments, Parsec, Unity or any other company named here. Trademarks belong to their owners.");
+                        wrap: word-wrap;
+                        font-weight: 600;
+                    }
+                    for a in attributions: VerticalLayout {
+                        spacing: 10px;
+                        Rectangle { height: 1px; background: Palette.border; }
+                        HorizontalLayout {
+                            spacing: 12px;
+                            VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 1;
+                                Text { text: a.nom; font-weight: 600; }
+                                Text { text: a.auteur + " · " + a.licence + (a.note == "" ? "" : " · " + a.note); wrap: word-wrap; }
+                            }
+                            VerticalLayout { alignment: center; Button { text: @tr("Website"); accessible-label: a.nom; clicked => { ouvrir-lien(a.adresse); } } }
+                        }
+                    }
+                }
+            }
         }
 
         Rectangle { height: 1px; background: Palette.border; }
@@ -306,7 +351,9 @@ export component App inherits Window {
                 spacing: 12px;
                 if page == Page.accueil && vue != Vue.installation && vue != Vue.installation-ecran: Button { text: @tr("Settings"); clicked => { root.page = Page.reglages; } }
                 if page == Page.reglages: Button { text: @tr("Quit"); clicked => { quitter(); } }
+                if page != Page.apropos: Button { text: @tr("About"); clicked => { root.retour = root.page; root.page = Page.apropos; } }
                 Rectangle { horizontal-stretch: 1; }
+                if page == Page.apropos: Button { text: @tr("Back"); primary: true; clicked => { root.page = root.retour; } }
                 if page == Page.accueil && vue == Vue.direct: Text { text: @tr("{} fps", cadence); vertical-alignment: center; }
                 if page == Page.accueil && vue == Vue.direct: Button { text: @tr("Stop"); clicked => { arreter(); } }
                 if page == Page.accueil && vue == Vue.arretee: Button { text: @tr("Start"); primary: true; clicked => { demarrer(); } }

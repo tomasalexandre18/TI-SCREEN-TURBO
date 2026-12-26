@@ -22,13 +22,14 @@ Version: $version
 Architecture: amd64
 Maintainer: TI-SCREEN-TURBO
 Installed-Size: $(du -sk "$r/usr" | cut -f1)
-Depends: $liees, curl, libegl1, libwayland-client0, libxkbcommon0, pipewire, pkexec
+Depends: $liees, curl, libegl1, libwayland-client0, libxkbcommon0, pipewire, pkexec, xdg-utils
 Recommends: kwin-wayland, libkscreen-bin | libkf5screen-bin, mesa-vulkan-drivers | libvulkan1
 Section: utils
 Priority: optional
 Description: PC screen on a TI-84 Plus CE or TI-83 Premium CE over USB
  Needs KDE Plasma on Wayland.
 FIN
+install -Dm644 ../app/fichiers/licences.txt "$r/usr/share/doc/ti-screen-turbo/copyright"
 chmod -R u=rwX,go=rX "$r"
 mkdir -p sortie
 f="sortie/ti-screen-turbo_${version}_amd64.deb"

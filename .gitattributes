@@ -1,4 +1,7 @@
 * text=auto
+LICENSE text eol=lf
+app/fichiers/licences.txt text eol=lf
+paquet/licences/* text eol=lf
 *.sh text eol=lf
 PKGBUILD text eol=lf
 *.rules text eol=lf

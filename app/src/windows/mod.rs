@@ -70,8 +70,12 @@ pub fn telecharger(adresse: &str, vers: &Path) -> bool {
 
 /// La page de Texas Instruments : TI Connect CE apporte le pilote de la calculatrice.
 pub fn page_ti() {
-    let page = w!("https://education.ti.com/fr/software/details/en/13312F7CEC074A2DAFD7EE5646129839/swticonnectcesoftwareforwindows.html");
-    let _ = unsafe { ShellExecuteW(None, w!("open"), page, None, None, SW_SHOWNORMAL) };
+    ouvrir("https://education.ti.com/fr/software/details/en/13312F7CEC074A2DAFD7EE5646129839/swticonnectcesoftwareforwindows.html");
+}
+
+/// Une page web ou un fichier, dans le programme habituel.
+pub fn ouvrir(cible: &str) {
+    let _ = unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(cible), None, None, SW_SHOWNORMAL) };
 }
 
 pub fn premier_plan() {

@@ -14,7 +14,7 @@ fn main() {
     std::fs::write(std::path::Path::new(&std::env::var("OUT_DIR").unwrap()).join("langues.rs"), l + "];").unwrap();
     #[cfg(windows)]
     if std::env::var("CARGO_CFG_TARGET_OS").unwrap() == "windows" {
-        winresource::WindowsResource::new().set_icon("../installateur/icone.ico").set("ProductName", "TI-SCREEN-TURBO").set("LegalCopyright", "").compile().unwrap();
+        winresource::WindowsResource::new().set_icon("../installateur/icone.ico").set("ProductName", "TI-SCREEN-TURBO").set("LegalCopyright", "© 2026 Alexandre TOMAS, GPL-3.0").compile().unwrap();
     }
     println!("cargo:rerun-if-changed=../installateur/icone.ico");
     let c = slint_build::CompilerConfiguration::new()
