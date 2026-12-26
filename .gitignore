@@ -1,5 +1,6 @@
 target/
 obj/
+calculatrice/bin/
 __pycache__/
 *.clip
 *.exe

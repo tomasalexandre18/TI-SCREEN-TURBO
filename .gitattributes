@@ -1,10 +1,9 @@
 * text=auto
-# compares a l'octet pres apres une recompilation
+# ecrits par calculatrice/assembler.py
 calculatrice/src/decodeur.h text eol=lf
 client/src/adresses.rs text eol=lf
 *.8xp binary
 *.8xg binary
-calculatrice/bin/*.bin binary
 LICENSE text eol=lf
 app/fichiers/licences.txt text eol=lf
 paquet/licences/* text eol=lf

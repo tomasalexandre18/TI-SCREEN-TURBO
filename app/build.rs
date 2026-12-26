@@ -2,6 +2,7 @@ use std::fmt::Write;
 
 fn main() {
     println!("cargo:rerun-if-changed=../calculatrice/bin/TITURBO.8xp");
+    assert!(std::path::Path::new("../calculatrice/bin/TITURBO.8xp").exists(), "TITURBO n'est pas fabrique : lancer calculatrice/fabriquer.sh");
     println!("cargo:rerun-if-changed=langues");
     // une langue = un dossier `langues/CODE/LC_MESSAGES`, rien d'autre a declarer
     let mut l = "pub const FICHIERS: &[(&str, &str)] = &[\n".to_string();

@@ -303,9 +303,9 @@ Avant la synchronisation, avec du tearing : 45,8 dB (jeu à 30), 40,2 dB (jeu à
 
 Après un changement du décodeur :
 
-1. `python assembler.py <dossier CEdev>`, puis `make` dans `calculatrice/`.
+1. `CEDEV=<dossier CEdev> calculatrice/fabriquer.sh` (une seconde fois si `decodeur.h` ou `adresses.rs` a changé).
 2. `cargo test --release`, puis `cargo build --release` dans `client/`.
-3. Renvoyer `bin/TITURBO.8xp` sur la calculatrice. `--mire` permet de juger le tearing à l'œil.
+3. Renvoyer `calculatrice/bin/TITURBO.8xp` sur la calculatrice. `--mire` permet de juger le tearing à l'œil.
 
 Le client et la calculatrice doivent venir **du même assemblage**. Si les adresses changent, il faut aussi augmenter `bcdDevice` dans `usb_header.h` et `VERSION` dans `usb.rs`, sinon rien ne signale la différence.
 

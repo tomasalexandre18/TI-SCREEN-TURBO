@@ -36,12 +36,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - name: TITURBO recompilé, et le même que dans l'app
-        run: calculatrice/verifier.sh
+      - name: TITURBO
+        run: calculatrice/fabriquer.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: titurbo
+          path: calculatrice/bin/TITURBO.8xp
+          if-no-files-found: error
       - name: Fichiers à publier
         run: |
           mkdir calc
-          cp calculatrice/bin/TITURBO.8xp app/fichiers/clibs.8xg calc
+          cp app/fichiers/clibs.8xg calc
           cp app/fichiers/licences.txt calc/LICENSES.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -51,12 +56,14 @@ jobs:
 
   # a part, pour ne pas attendre leur fin avant de fabriquer
   windows-essais:
-    needs: version
+    needs: calculatrice
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: titurbo, path: calculatrice/bin }
       - name: Licences à jour
         run: python paquet/licences.py --verifier
       - name: Essais
@@ -66,13 +73,15 @@ jobs:
           cd client && cargo test --locked --release
 
   linux-essais:
-    needs: version
+    needs: calculatrice
     runs-on: ubuntu-24.04
     container: ubuntu:24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: titurbo, path: calculatrice/bin }
       - run: paquet/preparer.sh
       - name: Essais
         run: |
@@ -81,12 +90,14 @@ jobs:
           cd client && ~/.cargo/bin/cargo test --locked --release
 
   windows:
-    needs: version
+    needs: calculatrice
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: titurbo, path: calculatrice/bin }
       - name: Portable et installeur
         run: python installateur/faire.py --locked
       - name: Il s'installe et répond
@@ -103,13 +114,15 @@ jobs:
           if-no-files-found: error
 
   arch:
-    needs: version
+    needs: calculatrice
     runs-on: ubuntu-24.04
     container: archlinux:base-devel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: titurbo, path: calculatrice/bin }
       - name: Paquet
         run: |
           pacman -Syu --noconfirm
@@ -131,13 +144,15 @@ jobs:
 
   # sur le plus ancien des systemes vises : le meme programme va sur tous les autres
   linux:
-    needs: version
+    needs: calculatrice
     runs-on: ubuntu-24.04
     container: ubuntu:24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: titurbo, path: calculatrice/bin }
       - run: paquet/preparer.sh
       - run: paquet/deb.sh
       - run: paquet/appimage.sh
