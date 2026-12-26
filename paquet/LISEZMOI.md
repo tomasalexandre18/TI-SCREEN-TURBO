@@ -4,7 +4,8 @@ Pousser un tag `vX.Y.Z` sur GitHub fabrique tout et crée la version (`.github/w
 
 1. Mettre `X.Y.Z` dans `app/Cargo.toml` (puis `cargo check` pour `Cargo.lock`) et dans `PKGBUILD` (`pkgver`, avec `pkgrel=1`).
 2. `python paquet/licences.py` si `Cargo.lock` a changé : la CI refuse des licences périmées.
-3. `git tag vX.Y.Z && git push origin vX.Y.Z`
+3. Écrire la partie `## X.Y.Z` de `CHANGELOG.md`, en anglais : elle devient la description de la release (`python paquet/notes.py X.Y.Z` la montre). La CI refuse une version qui n'y est pas.
+4. `git tag vX.Y.Z && git push origin vX.Y.Z`
 
 | Fichier | Pour |
 |---|---|

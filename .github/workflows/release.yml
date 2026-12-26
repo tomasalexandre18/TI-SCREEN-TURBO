@@ -28,6 +28,8 @@ jobs:
           arch=$(sed -n 's/^pkgver=//p' paquet/PKGBUILD)
           echo "tag $GITHUB_REF_NAME, app $app, Arch $arch"
           [ "$GITHUB_REF_NAME" = "v$app" ] && [ "$arch" = "$app" ]
+      - name: CHANGELOG.md parle de cette version
+        run: python3 paquet/notes.py "${GITHUB_REF_NAME#v}" | tee -a "$GITHUB_STEP_SUMMARY"
 
   calculatrice:
     needs: version
@@ -189,6 +191,8 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: fichiers
@@ -197,6 +201,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          python3 paquet/notes.py "${GITHUB_REF_NAME#v}" > notes.md
           cd fichiers
+          # chaque fichier propose dans la description existe
+          for f in $(grep -o 'releases/download/[^)]*' ../notes.md); do
+            ls | grep -qxF "${f##*/}" || { echo "absent : $f"; exit 1; }
+          done
           sha256sum * | tee SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "TI-SCREEN-TURBO ${GITHUB_REF_NAME#v}" *
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --notes-file ../notes.md --title "TI-SCREEN-TURBO ${GITHUB_REF_NAME#v}" *
