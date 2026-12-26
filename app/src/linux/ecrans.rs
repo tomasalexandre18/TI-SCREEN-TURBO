@@ -5,7 +5,8 @@ pub struct Ecran {
     pub principal: bool,
 }
 
-/// A FAIRE : les demander a Wayland. Sans celui qui s'appelle `sauf`.
-pub fn lister(_sauf: &str) -> Vec<Ecran> {
-    vec![]
+/// Sans celui qui s'appelle `sauf` : l'ecran virtuel a deja sa place.
+pub fn lister(sauf: &str) -> Vec<Ecran> {
+    let tous = ti_screen_turbo::capture::sorties();
+    tous.into_iter().enumerate().map(|(i, s)| Ecran { nom: s.nom, taille: s.taille, principal: i == 0 }).filter(|e| e.nom != sauf).collect()
 }

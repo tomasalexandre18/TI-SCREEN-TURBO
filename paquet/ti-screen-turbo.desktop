@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=TI-SCREEN-TURBO
+Comment=PC screen on a TI-84 Plus CE or TI-83 Premium CE
+Comment[fr]=L'écran du PC sur une TI-83 Premium CE ou TI-84 Plus CE
+Exec=ti-screen-turbo
+Icon=ti-screen-turbo
+Terminal=false
+Categories=Utility;
+StartupWMClass=ti-screen-turbo
+X-KDE-Wayland-Interfaces=zkde_screencast_unstable_v1,org_kde_kwin_fake_input
