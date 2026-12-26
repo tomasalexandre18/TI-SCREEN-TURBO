@@ -52,11 +52,13 @@ pub static ARRET: AtomicBool = AtomicBool::new(false);
 
 pub type R<T> = Result<T, Box<dyn std::error::Error>>;
 
+#[cfg(windows)]
 #[link(name = "kernel32")]
 unsafe extern "system" {
     fn SetConsoleCtrlHandler(f: Option<extern "system" fn(u32) -> i32>, ajouter: i32) -> i32;
 }
 
+#[cfg(windows)]
 extern "system" fn sur_ctrl(evenement: u32) -> i32 {
     ARRET.store(true, Ordering::Relaxed);
     if evenement >= 2 {
@@ -64,6 +66,25 @@ extern "system" fn sur_ctrl(evenement: u32) -> i32 {
         std::thread::sleep(Duration::from_secs(2));
     }
     1
+}
+
+#[cfg(windows)]
+fn ecouter_arret() {
+    unsafe { SetConsoleCtrlHandler(Some(sur_ctrl), 1) };
+}
+
+#[cfg(unix)]
+fn ecouter_arret() {
+    unsafe extern "C" {
+        fn signal(numero: i32, f: extern "C" fn(i32)) -> usize;
+    }
+    extern "C" fn sur_signal(_: i32) {
+        ARRET.store(true, Ordering::Relaxed);
+    }
+    // terminal ferme, Ctrl+C, arret demande
+    for numero in [1, 2, 15] {
+        unsafe { signal(numero, sur_signal) };
+    }
 }
 
 pub fn arret() -> bool {
@@ -284,7 +305,7 @@ fn lancer() -> R<()> {
 }
 
 fn main() {
-    unsafe { SetConsoleCtrlHandler(Some(sur_ctrl), 1) };
+    ecouter_arret();
     // `lancer` a rendu l'ecran virtuel et l'USB quand on arrive a `exit`
     if let Err(e) = lancer() {
         eprintln!("Arret : {e}");
