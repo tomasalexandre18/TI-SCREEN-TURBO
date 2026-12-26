@@ -1,6 +1,6 @@
 [package]
 name = "ti-screen-turbo-app"
-version = "0.1.0"
+version = "0.1.1"
 description = "TI-SCREEN-TURBO"
 license = "GPL-3.0-only"
 edition = "2024"

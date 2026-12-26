@@ -9,6 +9,8 @@ Your PC screen on a TI-84 Plus CE or TI-83 Premium CE, over USB: 320×240, 16-bi
 | Debian 13, Ubuntu 24.04 and later | `.deb` |
 | Other Linux | `.AppImage` |
 
+The app puts everything on the calculator for you. To do it by hand, send `TITURBO.8xp` and `clibs.8xg` with TI Connect CE; from OS 5.5 on, also [arTIfiCE](https://github.com/YvanTT/arTIfiCE).
+
 Linux needs KDE Plasma on Wayland. Tested on a TI-83 Premium CE only.
 
 How it works, in French: [PROTOCOLE.md](PROTOCOLE.md).

@@ -12,6 +12,8 @@ Pousser un tag `vX.Y.Z` sur GitHub fabrique tout et crée la version (`.github/w
 | `TI-SCREEN-TURBO-Portable.exe` | Windows, sans installation |
 | `ti-screen-turbo-…-x86_64.pkg.tar.zst` | Arch |
 | `ti-screen-turbo_…_amd64.deb` | Debian 13, Ubuntu 24.04, et plus récents |
+| `TITURBO.8xp`, `clibs.8xg` | la calculatrice, pour l'installer à la main |
+| `LICENSES.txt` | toutes les licences |
 | `TI-SCREEN-TURBO-…-x86_64.AppImage` | les autres, glibc 2.39 ou plus |
 
 Linux : il faut KDE Plasma en Wayland.

@@ -1,6 +1,6 @@
 # Depuis le dossier du projet : cd paquet && makepkg -si
 pkgname=ti-screen-turbo
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=1
 pkgdesc='PC screen on a TI-84 Plus CE or TI-83 Premium CE over USB'
 arch=(x86_64)
