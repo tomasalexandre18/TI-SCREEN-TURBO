@@ -1,12 +1,12 @@
 //! La fenetre de TI-SCREEN-TURBO. Tout le travail est dans [`service`], qui tourne fenetre fermee.
 #![windows_subsystem = "windows"]
-mod ecrans;
 mod kit;
 mod langue;
-mod parsec;
-mod pilote_ti;
 mod prefs;
 mod service;
+#[cfg_attr(windows, path = "windows/mod.rs")]
+#[cfg_attr(target_os = "linux", path = "linux/mod.rs")]
+mod systeme;
 mod tray;
 
 use langue::{libre, t, tf};
@@ -19,15 +19,8 @@ use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use ti_screen_turbo::{Image, Priorites};
+use systeme::{ecrans, tray as icone};
 use tray::Signal;
-use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
-use windows::Win32::System::Threading::CreateMutexW;
-use windows::Win32::UI::Shell::ShellExecuteW;
-use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, SW_SHOWNORMAL, SetForegroundWindow};
-use windows::core::{PCWSTR, w};
-
-/// la page de Texas Instruments : TI Connect CE apporte le pilote de la calculatrice
-const TI_CONNECT: PCWSTR = w!("https://education.ti.com/fr/software/details/en/13312F7CEC074A2DAFD7EE5646129839/swticonnectcesoftwareforwindows.html");
 
 slint::include_modules!();
 
@@ -110,9 +103,7 @@ fn ouvrir(app: &App, commun: &Commun) {
     commun.visible.store(true, Ordering::Relaxed);
     let _ = app.show();
     app.window().set_minimized(false);
-    if let Ok(h) = unsafe { FindWindowW(None, w!("TI-SCREEN-TURBO")) } {
-        let _ = unsafe { SetForegroundWindow(h) };
-    }
+    systeme::premier_plan();
 }
 
 /// Ferme l'USB et l'ecran virtuel, puis l'app. Bloque jusque-la.
@@ -122,7 +113,7 @@ fn quitter(commun: &Commun, ordres: &Sender<Commande>, fil: &Mutex<Option<std::t
     if let Some(f) = fil.lock().unwrap().take() {
         let _ = f.join();
     }
-    tray::retirer();
+    icone::retirer();
     let _ = slint::quit_event_loop();
 }
 
@@ -131,22 +122,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let [a, dossier, langue] = &args[..] && a == "--apercu" {
         return apercus(dossier.into(), langue);
     }
-    if let [a, fichier] = &args[..] && a == parsec::ORDRE {
-        std::process::exit(parsec::administrateur(fichier.as_ref()));
-    }
-    if let [a, dossier] = &args[..] && a == pilote_ti::ORDRE {
-        std::process::exit(pilote_ti::administrateur(dossier.as_ref()));
-    }
-    // pour l'installateur, avant de remplacer ou d'enlever les fichiers
-    if args == ["--quitter"] {
-        tray::renvoyer();
-        return Ok(());
-    }
-    let _seule = unsafe { CreateMutexW(None, false, w!("TI-SCREEN-TURBO")) };
-    if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
-        tray::reveiller();
-        return Ok(());
-    }
+    let Some(_seule) = systeme::commencer(&args) else { return Ok(()) };
     let prefs = Prefs::lire();
     langue::choisir(&prefs.langue);
     let commun = Arc::new(Commun { prefs: Mutex::new(prefs), visible: AtomicBool::new(false), annuler: AtomicBool::new(false), virtuel: Mutex::default() });
@@ -160,7 +136,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         app.set_au_branchement(p.au_branchement);
         app.set_touches(p.touches as i32);
         montrer_langues(&app, &p.langue);
-        app.set_avec_windows(prefs::avec_windows());
+        app.set_avec_windows(systeme::au_demarrage());
     }
 
     let faible = app.as_weak();
@@ -221,14 +197,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
         let a = app.as_weak();
         app.on_changer_windows(move |oui| {
-            prefs::mettre_avec_windows(oui);
-            a.unwrap().set_avec_windows(prefs::avec_windows());
+            systeme::mettre_au_demarrage(oui);
+            a.unwrap().set_avec_windows(systeme::au_demarrage());
         });
         let envoyer = |o: &Sender<Commande>, c: fn() -> Commande| { let o = o.clone(); move || { let _ = o.send(c()); } };
         app.on_installer(envoyer(&ordres, || Commande::Installer));
-        app.on_telecharger(|| {
-            let _ = unsafe { ShellExecuteW(None, w!("open"), TI_CONNECT, None, None, SW_SHOWNORMAL) };
-        });
+        app.on_telecharger(systeme::page_ti);
         app.on_arreter(envoyer(&ordres, || Commande::Arreter));
         app.on_demarrer(envoyer(&ordres, || Commande::Demarrer));
         let c = commun.clone();
@@ -253,7 +227,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let p = partir.clone();
     app.on_quitter(move || drop(p()));
     let (a, c, o) = (app.as_weak(), commun.clone(), ordres.clone());
-    tray::lancer(move |s| match s {
+    icone::lancer(move |s| match s {
         Signal::Ouvrir => { let c = c.clone(); let _ = a.upgrade_in_event_loop(move |a| ouvrir(&a, &c)); }
         Signal::Basculer => { let _ = o.send(Commande::Basculer); }
         Signal::Verrou(v) => { let _ = o.send(Commande::Verrou(v)); }

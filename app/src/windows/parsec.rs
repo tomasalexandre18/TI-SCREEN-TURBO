@@ -1,6 +1,7 @@
 //! Installe le pilote d'ecran virtuel de Parsec. L'app se relance en administrateur, le temps de le faire.
 use crate::kit;
 use crate::langue::{t, tf};
+use crate::service::{TAILLE, simuler};
 use std::os::windows::process::CommandExt;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -11,16 +12,9 @@ use windows::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject}
 use windows::Win32::UI::Shell::{SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW};
 use windows::core::{HSTRING, PCWSTR, w};
 
-/// trois pixels Windows pour un pixel de la calculatrice
-pub const TAILLE: (u32, u32) = (960, 720);
 pub const ORDRE: &str = "--installer-ecran";
 const ADRESSE: &str = "https://builds.parsec.app/vdd/parsec-vdd-0.45.0.0.exe";
 const EMPREINTE: &str = "e23332448fdaf5aa017cb308db5ef6855fac526a7ded05d80c039404126d5362";
-
-/// Pour les essais, version de developpement seulement : `TI_SIMULER=sans-parsec` ou `sans-ti`.
-pub fn simuler(quoi: &str) -> bool {
-    cfg!(debug_assertions) && std::env::var("TI_SIMULER").is_ok_and(|v| v == quoi)
-}
 
 static INSTALLE: AtomicBool = AtomicBool::new(false);
 

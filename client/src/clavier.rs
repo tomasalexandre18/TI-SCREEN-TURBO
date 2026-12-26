@@ -15,7 +15,7 @@ use std::str::FromStr;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, TryRecvError, channel};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
-use windows::Win32::UI::Input::KeyboardAndMouse::*;
+use crate::systeme::entrees::{injecter, porte};
 
 /// Ce que fait chaque touche. Se lit dans un texte, une ligne `touche = action` a la fois (voir `LISEZMOI-TOUCHES.md`).
 #[derive(Clone, Debug)]
@@ -80,10 +80,10 @@ impl FromStr for Profil {
 
 /// Position d'une touche sur le clavier du PC.
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Position {
-    code: u16,
+pub(crate) struct Position {
+    pub code: u16,
     /// fleches, suppr, windows...
-    etendue: bool,
+    pub etendue: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -97,7 +97,7 @@ enum Action {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Bouton {
+pub(crate) enum Bouton {
     Gauche,
     Droit,
     Milieu,
@@ -165,54 +165,20 @@ impl Position {
                 // la touche qui porte cette lettre sur le clavier de l'utilisateur
                 let mut c = s.encode_utf16();
                 let (c, None) = (c.next()?, c.next()) else { return None };
-                let v = unsafe { VkKeyScanW(c) };
-                // avec maj ou alt gr, ce n'est plus une seule touche : il faut `texte`
-                if v == -1 || v >> 8 != 0 {
-                    return None;
-                }
-                match unsafe { MapVirtualKeyW(v as u32 & 255, MAPVK_VK_TO_VSC) } {
-                    0 => None,
-                    code => normale(code as u16),
-                }
+                porte(c).and_then(normale)
             }
         }
     }
 }
 
-/// Un evenement pour Windows.
+/// Un evenement pour le systeme.
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Entree {
+pub(crate) enum Entree {
     Touche(Position, bool),
     Lettre(u16, bool),
     Clic(Bouton, bool),
     Molette(i32),
     Bouger(i32, i32),
-}
-
-fn injecter(entrees: &[Entree]) {
-    let clavier = |scan, drapeaux, enfoncee: bool| INPUT {
-        r#type: INPUT_KEYBOARD,
-        Anonymous: INPUT_0 { ki: KEYBDINPUT { wScan: scan, dwFlags: if enfoncee { drapeaux } else { drapeaux | KEYEVENTF_KEYUP }, ..Default::default() } },
-    };
-    let souris = |mi| INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi } };
-    let i: Vec<INPUT> = entrees.iter().map(|&e| match e {
-        Entree::Touche(p, x) => clavier(p.code, if p.etendue { KEYEVENTF_SCANCODE | KEYEVENTF_EXTENDEDKEY } else { KEYEVENTF_SCANCODE }, x),
-        Entree::Lettre(c, x) => clavier(c, KEYEVENTF_UNICODE, x),
-        Entree::Clic(b, x) => souris(MOUSEINPUT {
-            dwFlags: match (b, x) {
-                (Bouton::Gauche, true) => MOUSEEVENTF_LEFTDOWN,
-                (Bouton::Gauche, false) => MOUSEEVENTF_LEFTUP,
-                (Bouton::Droit, true) => MOUSEEVENTF_RIGHTDOWN,
-                (Bouton::Droit, false) => MOUSEEVENTF_RIGHTUP,
-                (Bouton::Milieu, true) => MOUSEEVENTF_MIDDLEDOWN,
-                (Bouton::Milieu, false) => MOUSEEVENTF_MIDDLEUP,
-            },
-            ..Default::default()
-        }),
-        Entree::Molette(n) => souris(MOUSEINPUT { mouseData: n as u32, dwFlags: MOUSEEVENTF_WHEEL, ..Default::default() }),
-        Entree::Bouger(dx, dy) => souris(MOUSEINPUT { dx, dy, dwFlags: MOUSEEVENTF_MOVE, ..Default::default() }),
-    }).collect();
-    unsafe { SendInput(&i, size_of::<INPUT>() as i32) };
 }
 
 /// Applique un profil. A sa disparition, tout ce qui etait enfonce est relache.

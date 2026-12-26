@@ -4,6 +4,12 @@ version = "0.1.0"
 edition = "2024"
 description = "Fichiers et informations d'une TI-83 Premium CE / 84 Plus CE par USB, sans TI Connect"
 
-[dependencies.windows]
+[target.'cfg(target_os = "linux")'.dependencies]
+nusb = "0.2.3"
+
+[target.'cfg(windows)'.dev-dependencies]
+nusb = "0.2.3"
+
+[target.'cfg(windows)'.dependencies.windows]
 version = "0.61.3"
 features = ["Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Usb", "Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Threading"]

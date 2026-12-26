@@ -1,10 +1,9 @@
 //! Tout ce qui se passe sans la fenetre : surveiller le branchement, verifier, installer, afficher.
 use crate::langue::{libre, t};
 use crate::kit::{self, Etat, Verdict};
-use crate::parsec::{self, TAILLE};
-use crate::pilote_ti;
 use crate::prefs::{Prefs, VIRTUEL, noter};
-use crate::tray::{self, Icone};
+use crate::systeme::{ecrans, parsec, pilote_ti, tray};
+use crate::tray::Icone;
 use crate::Vue;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
@@ -15,6 +14,14 @@ use ti_screen_turbo::capture::{Capture, Ecran, Reglages as Source};
 use ti_screen_turbo::clavier::{Clavier, Profil};
 use ti_screen_turbo::virtuel::EcranVirtuel;
 use ti_screen_turbo::{Direct, Erreur, Evenement, Image, Qualite, Reglages};
+
+/// trois pixels du PC pour un pixel de la calculatrice
+pub const TAILLE: (u32, u32) = (960, 720);
+
+/// Pour les essais, version de developpement seulement : `TI_SIMULER=sans-parsec` ou `sans-ti`.
+pub fn simuler(quoi: &str) -> bool {
+    cfg!(debug_assertions) && std::env::var("TI_SIMULER").is_ok_and(|v| v == quoi)
+}
 
 #[derive(Debug)]
 pub enum Commande {
@@ -46,7 +53,7 @@ pub struct Commun {
     pub prefs: Mutex<Prefs>,
     pub visible: AtomicBool,
     pub annuler: AtomicBool,
-    /// nom Windows de l'ecran virtuel en service
+    /// nom de l'ecran virtuel en service
     pub virtuel: Mutex<String>,
 }
 
@@ -162,7 +169,7 @@ impl Service {
             return;
         }
         self.controle = Instant::now() + Duration::from_millis(500);
-        let la = ti_screen_turbo::port().is_some() && !parsec::simuler("sans-ti");
+        let la = ti_screen_turbo::port().is_some() && !simuler("sans-ti");
         if !la {
             // debranchee ou TITURBO quitte, meme si rien n'etait en train de partir : l'ecran virtuel ne doit pas rester
             self.couper();
@@ -278,7 +285,7 @@ impl Service {
     fn mode_normal(&mut self) {
         self.ancienne = false;
         let mut branchement = ti_gestion::chercher();
-        if parsec::simuler("sans-ti") {
+        if simuler("sans-ti") {
             branchement = Branchement::SansPilote;
         }
         if !matches!(branchement, Branchement::SansPilote) {
@@ -415,7 +422,7 @@ impl Service {
             }
             return Ok(Source::virtuel(self.ecran.as_ref().unwrap()));
         }
-        let ecrans = crate::ecrans::lister("");
+        let ecrans = ecrans::lister("");
         let e = ecrans.iter().find(|e| e.nom == voulue).or(ecrans.iter().find(|e| e.principal));
         Ok(Source::ecran(e.map_or(Ecran::Numero(0), |e| Ecran::Nom(e.nom.clone()))))
     }

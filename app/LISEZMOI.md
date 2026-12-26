@@ -32,3 +32,8 @@ Pour en ajouter une : copier le dossier `fr`, changer `Language` et `X-Language-
 et `cargo test` dit ce qui manque.
 
 TITURBO suit le modèle : français sur TI-83 Premium CE et 82 Advanced, anglais ailleurs (`LANGUES` dans `calculatrice/src/accueil.c`).
+
+## Windows et Linux
+
+Ce qui dépend du système est dans `src/windows` et `src/linux`, avec les mêmes fonctions des deux côtés ; pareil dans `client/src`, et dans `gestion/src/usb`.
+Linux compile, mais n'a jamais tourné. Reste à faire, marqué `A FAIRE` : écran virtuel, capture, liste des écrans, clavier et souris.

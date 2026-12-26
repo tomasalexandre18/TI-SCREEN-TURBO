@@ -1,12 +1,10 @@
 //! Ce qu'il faut sur la calculatrice, et comment l'y mettre.
 use crate::langue::{libre, t, tf};
 use crate::prefs;
+pub use crate::systeme::sha256;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use ti_gestion::{Artifice, Calculatrice, Erreur, Fichier, Infos, Presence, Version};
-use windows::Win32::Security::Cryptography::{BCRYPT_SHA256_ALG_HANDLE, BCryptHash};
-use windows::Win32::System::Com::Urlmon::URLDownloadToFileW;
-use windows::core::HSTRING;
 
 const TITURBO: &[u8] = include_bytes!("../../calculatrice/bin/TITURBO.8xp");
 const CLIBS: &[u8] = include_bytes!("../fichiers/clibs.8xg");
@@ -55,12 +53,6 @@ impl Verdict {
     }
 }
 
-pub fn sha256(d: &[u8]) -> String {
-    let mut h = [0; 32];
-    let _ = unsafe { BCryptHash(BCRYPT_SHA256_ALG_HANDLE, None, d, &mut h) };
-    h.iter().map(|o| format!("{o:02x}")).collect()
-}
-
 /// Sans effet visible sur la calculatrice : fichier par fichier, jamais la liste.
 pub fn verifier(ti: &mut Calculatrice) -> Result<Verdict, Erreur> {
     let infos = ti.infos()?;
@@ -107,8 +99,9 @@ pub fn telecharger(adresse: &str, empreinte: &str) -> Result<PathBuf, String> {
     let chemin = prefs::dossier().join(adresse.rsplit('/').next().unwrap());
     let bon = || std::fs::read(&chemin).is_ok_and(|d| sha256(&d) == empreinte);
     if !bon() {
-        let r = unsafe { URLDownloadToFileW(None, &HSTRING::from(adresse), &HSTRING::from(chemin.as_path()), 0, None) };
-        r.map_err(|_| t("Download failed"))?;
+        if !crate::systeme::telecharger(adresse, &chemin) {
+            return Err(t("Download failed").into());
+        }
         if !bon() {
             let _ = std::fs::remove_file(&chemin);
             return Err(t("The downloaded file is not the expected one").into());

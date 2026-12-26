@@ -1,7 +1,7 @@
 //! Capture d'un ecran Windows en continu, deja reduite par la carte graphique.
 use crate::erreur::Erreur;
-use crate::gpu;
-pub use crate::gpu::Ecran;
+use super::gpu;
+pub use super::gpu::Ecran;
 use crate::image::Image;
 use crate::virtuel::{EcranVirtuel, Souris};
 use std::sync::Arc;

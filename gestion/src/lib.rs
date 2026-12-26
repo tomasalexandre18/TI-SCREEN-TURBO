@@ -1,5 +1,5 @@
 //! Gere une TI-83 Premium CE / 84 Plus CE en mode normal (pas dans TITURBO) : informations, fichiers, capture.
-//! Passe par le pilote USB de TI ; TI Connect CE peut rester ouvert. Windows seulement.
+//! Par le pilote USB de TI sous Windows, sans pilote sous Linux. Un seul programme a la fois : fermer TI Connect CE.
 //!
 //! ```no_run
 //! use ti_gestion::{Branchement, Calculatrice, Fichier, Presence, chercher};

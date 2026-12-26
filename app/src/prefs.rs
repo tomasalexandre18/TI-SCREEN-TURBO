@@ -1,18 +1,16 @@
 //! Ce que l'app retient d'une fois a l'autre, dans un fichier `cle=valeur`.
-use std::path::PathBuf;
+pub use crate::systeme::dossier;
 use ti_screen_turbo::Priorites;
-use windows::Win32::System::Registry::*;
-use windows::core::{HSTRING, w};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Prefs {
-    /// [`VIRTUEL`], ou \\.\DISPLAYn ; vide = l'ecran principal
+    /// [`VIRTUEL`], ou le nom d'un ecran ; vide = l'ecran principal
     pub source: String,
     pub priorites: Priorites,
     pub au_branchement: bool,
     /// 0 rien, 1 raccourcis, 2 souris, 3 jeu
     pub touches: usize,
-    /// code de langue ; vide = celle de Windows
+    /// code de langue ; vide = celle du systeme
     pub langue: String,
     /// notifications deja montrees : une seule fois par calculatrice et par sujet
     pub signales: Vec<String>,
@@ -26,12 +24,6 @@ impl Default for Prefs {
     }
 }
 
-pub fn dossier() -> PathBuf {
-    let d = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("TI-SCREEN-TURBO");
-    let _ = std::fs::create_dir_all(&d);
-    d
-}
-
 /// Une ligne datee dans `journal.txt`, qui repart de zero au-dela de 200 Ko.
 pub fn noter(texte: &str) {
     use std::io::Write;
@@ -39,9 +31,8 @@ pub fn noter(texte: &str) {
     if std::fs::metadata(&chemin).is_ok_and(|m| m.len() > 200_000) {
         let _ = std::fs::remove_file(&chemin);
     }
-    let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(chemin) {
-        let _ = writeln!(f, "{:02}/{:02} {:02}:{:02}:{:02}.{:03}  {texte}", t.wDay, t.wMonth, t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
+        let _ = writeln!(f, "{}  {texte}", crate::systeme::heure());
     }
 }
 
@@ -82,25 +73,6 @@ impl Prefs {
             t += &format!("signale={s}\n");
         }
         t
-    }
-}
-
-const DEMARRAGE: windows::core::PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Run");
-const NOM: windows::core::PCWSTR = w!("TI-SCREEN-TURBO");
-
-pub fn avec_windows() -> bool {
-    unsafe { RegGetValueW(HKEY_CURRENT_USER, DEMARRAGE, NOM, RRF_RT_REG_SZ, None, None, None) }.is_ok()
-}
-
-pub fn mettre_avec_windows(oui: bool) {
-    unsafe {
-        if !oui {
-            let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, DEMARRAGE, NOM);
-        } else if let Ok(exe) = std::env::current_exe() {
-            let v = HSTRING::from(format!("\"{}\" --tray", exe.display()));
-            // le zero final compte
-            let _ = RegSetKeyValueW(HKEY_CURRENT_USER, DEMARRAGE, NOM, REG_SZ.0, Some(v.as_ptr().cast()), (v.len() as u32 + 1) * 2);
-        }
     }
 }
 

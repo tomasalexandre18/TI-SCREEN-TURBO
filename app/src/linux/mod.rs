@@ -1,0 +1,145 @@
+//! Tout ce que l'app demande a Linux. `windows/mod.rs` a les memes fonctions. Ecrit sans Linux sous la main : a essayer.
+pub mod ecrans;
+/// Sous Windows, le pilote d'ecran virtuel. Ici, le bureau s'en charge.
+pub mod parsec;
+/// Sous Windows, le pilote de TI. Ici, le droit de se servir de la calculatrice.
+pub mod pilote_ti;
+pub mod tray;
+
+use sha2::{Digest, Sha256};
+use std::io::{Read, Write};
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::Duration;
+
+fn prise() -> PathBuf {
+    std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from).join("ti-screen-turbo.sock")
+}
+
+/// Garde la place de l'app : une seule a la fois.
+pub struct Seule;
+
+impl Drop for Seule {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(prise());
+    }
+}
+
+/// Les ordres qui ne sont pas l'app elle-meme. `None` : c'est fait, il faut sortir.
+pub fn commencer(args: &[String]) -> Option<Seule> {
+    let quitter = args == ["--quitter"];
+    // une app deja lancee ecoute ; sinon, la prise d'une app tuee ne repond pas
+    if let Ok(mut p) = UnixStream::connect(prise()) {
+        let _ = p.write_all(if quitter { b"q" } else { b"o" });
+        if quitter {
+            // la prise se ferme quand l'app a fini
+            let _ = p.set_read_timeout(Some(Duration::from_secs(15)));
+            let _ = p.read(&mut [0]);
+        }
+        return None;
+    }
+    if quitter {
+        return None;
+    }
+    fin_de_session();
+    let _ = std::fs::remove_file(prise());
+    if let Ok(ecoute) = UnixListener::bind(prise()) {
+        std::thread::spawn(move || {
+            // gardees ouvertes jusqu'a la fin de l'app, pour `--quitter`
+            let mut gardees = vec![];
+            for mut p in ecoute.incoming().flatten() {
+                let mut b = [0];
+                let _ = p.set_read_timeout(Some(Duration::from_secs(1)));
+                match p.read(&mut b) {
+                    Ok(1) if b == *b"o" => tray::reagir(crate::tray::Signal::Ouvrir),
+                    Ok(1) if b == *b"q" => {
+                        gardees.push(p);
+                        tray::reagir(crate::tray::Signal::Quitter);
+                    }
+                    _ => {}
+                }
+            }
+        });
+    }
+    Some(Seule)
+}
+
+/// SIGTERM ou Ctrl+C : rendre l'USB et l'ecran virtuel avant de partir. Avant tout autre fil : ils en heritent.
+fn fin_de_session() {
+    unsafe {
+        let mut s: libc::sigset_t = std::mem::zeroed();
+        libc::sigemptyset(&mut s);
+        libc::sigaddset(&mut s, libc::SIGTERM);
+        libc::sigaddset(&mut s, libc::SIGINT);
+        libc::pthread_sigmask(libc::SIG_BLOCK, &s, std::ptr::null_mut());
+        std::thread::spawn(move || {
+            let mut n = 0;
+            if libc::sigwait(&s, &mut n) == 0 {
+                tray::reagir(crate::tray::Signal::Fin);
+            }
+        });
+    }
+}
+
+fn maison(variable: &str, sinon: &str) -> PathBuf {
+    let absolu = |v: std::ffi::OsString| Some(PathBuf::from(v)).filter(|p| p.is_absolute());
+    std::env::var_os(variable).and_then(absolu).unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(sinon))
+}
+
+/// Reglages, journal et telechargements.
+pub fn dossier() -> PathBuf {
+    let d = maison("XDG_DATA_HOME", ".local/share").join("ti-screen-turbo");
+    let _ = std::fs::create_dir_all(&d);
+    d
+}
+
+pub fn heure() -> String {
+    let d = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    let s = d.as_secs() as libc::time_t;
+    let t = unsafe {
+        let mut t: libc::tm = std::mem::zeroed();
+        libc::localtime_r(&s, &mut t);
+        t
+    };
+    format!("{:02}/{:02} {:02}:{:02}:{:02}.{:03}", t.tm_mday, t.tm_mon + 1, t.tm_hour, t.tm_min, t.tm_sec, d.subsec_millis())
+}
+
+/// Comme `fr-FR`.
+pub fn langue() -> String {
+    let v = ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|v| std::env::var(v).ok().filter(|v| !v.is_empty())).unwrap_or_default();
+    v.split(['.', '@']).next().unwrap().replace('_', "-")
+}
+
+pub fn sha256(d: &[u8]) -> String {
+    Sha256::digest(d).iter().map(|o| format!("{o:02x}")).collect()
+}
+
+pub fn telecharger(adresse: &str, vers: &Path) -> bool {
+    let r = Command::new("curl").args(["-sfL", "--connect-timeout", "15", "--speed-limit", "1000", "--speed-time", "20", "-o"]).arg(vers).arg(adresse).stdin(Stdio::null()).status();
+    r.is_ok_and(|s| s.success())
+}
+
+/// Rien a telecharger chez TI sous Linux.
+pub fn page_ti() {}
+
+/// Wayland ne laisse pas une app se mettre devant toute seule ; ouvrir la fenetre suffit.
+pub fn premier_plan() {}
+
+fn lanceur() -> PathBuf {
+    maison("XDG_CONFIG_HOME", ".config").join("autostart/ti-screen-turbo.desktop")
+}
+
+pub fn au_demarrage() -> bool {
+    lanceur().exists()
+}
+
+pub fn mettre_au_demarrage(oui: bool) {
+    let f = lanceur();
+    if !oui {
+        let _ = std::fs::remove_file(f);
+    } else if let (Ok(exe), Some(d)) = (std::env::current_exe(), f.parent()) {
+        let _ = std::fs::create_dir_all(d);
+        let _ = std::fs::write(&f, format!("[Desktop Entry]\nType=Application\nName=TI-SCREEN-TURBO\nExec=\"{}\" --tray\n", exe.display()));
+    }
+}

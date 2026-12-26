@@ -3,7 +3,7 @@
 //! que la calculatrice affiche vraiment. Rien n'est perdu quand l'exact tient dans le budget.
 use crate::couleurs::{Proches, Table, ecart, poids, preparer_table, rvb};
 use crate::image::{HAUT, LARG, PIXELS};
-use crate::mouv::{self, Chercheur};
+use crate::systeme::mouv::{self, Chercheur};
 use rayon::prelude::*;
 
 pub const BLOC: usize = 512;

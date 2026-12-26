@@ -4,7 +4,6 @@ use std::collections::HashMap;
 use std::fmt::Display;
 use std::sync::LazyLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use windows::Win32::Globalization::GetUserDefaultLocaleName;
 
 include!(concat!(env!("OUT_DIR"), "/langues.rs"));
 
@@ -43,11 +42,9 @@ fn lire(code: &'static str, po: &str) -> Langue {
     Langue { code, nom, textes }
 }
 
-/// Un code de langue, ou vide pour celle de Windows. Inconnue : anglais.
+/// Un code de langue, ou vide pour celle du systeme. Inconnue : anglais.
 pub fn choisir(code: &str) {
-    let mut b = [0u16; 85];
-    let n = unsafe { GetUserDefaultLocaleName(&mut b) }.max(1) as usize - 1;
-    let voulue = if code.is_empty() { String::from_utf16_lossy(&b[..n]) } else { code.into() };
+    let voulue = if code.is_empty() { crate::systeme::langue() } else { code.into() };
     let courte = voulue.split('-').next().unwrap();
     let i = LANGUES.iter().position(|l| l.code == voulue).or(LANGUES.iter().position(|l| l.code == courte));
     ACTUELLE.store(i.unwrap_or(0), Ordering::Relaxed);
@@ -87,7 +84,7 @@ pub fn libre(texte: &str) -> String {
 #[test]
 fn langues_completes() {
     let mut sources = vec![include_str!("../ui/app.slint").to_string()];
-    sources.extend(std::fs::read_dir("src").unwrap().map(|f| std::fs::read_to_string(f.unwrap().path()).unwrap()));
+    sources.extend(["src", "src/windows", "src/linux"].iter().flat_map(|d| std::fs::read_dir(d).unwrap()).map(|f| f.unwrap().path()).filter(|p| p.is_file()).map(|p| std::fs::read_to_string(p).unwrap()));
     let mut cles: Vec<&str> = vec![];
     for s in &sources {
         for debut in ["@tr(\"", " t(\"", "(t(\"", "[t(\"", "tf(\""] {

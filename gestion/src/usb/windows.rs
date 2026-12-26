@@ -1,7 +1,8 @@
-//! Trouver la calculatrice et lui parler par le pilote de TI.
+//! Par le pilote de TI, sous Windows.
 //!
 //! Il y en a deux, avec le meme identifiant : `tiehdusb.sys` (2014), qu'on lit comme un fichier, et depuis TI Connect
 //! CE 6.1 un simple reglage de WinUSB.
+use super::Branchement;
 use crate::{Erreur, protocole::Lien};
 use std::time::Duration;
 use windows::Win32::Devices::DeviceAndDriverInstallation::*;
@@ -14,16 +15,6 @@ use windows::core::{GUID, HSTRING, PCWSTR, w};
 
 const PILOTE_TI: GUID = GUID::from_u128(0x55f99880_aaea_48a6_84a1_0f881ec35799);
 const TI: &str = "VID_0451&PID_E008";
-
-/// Ce qu'on voit cote PC. Une calculatrice ou TITURBO tourne compte comme `Aucune` : elle change d'identite USB.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Branchement {
-    Aucune,
-    /// branchee, mais Windows n'a pas le pilote de TI
-    SansPilote,
-    /// chemin a donner a [`crate::Calculatrice::ouvrir`] ; la premiere s'il y en a plusieurs
-    Prete(String),
-}
 
 /// Regarde ce qui est branche, sans rien envoyer a la calculatrice.
 pub fn chercher() -> Branchement {

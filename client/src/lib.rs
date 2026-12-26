@@ -1,6 +1,6 @@
 //! L'ecran d'une TI-83 Premium CE / 84 Plus CE pilote par USB : 320x240, 16 bits par pixel, jusqu'a 60 images/s.
 //!
-//! La calculatrice doit faire tourner TITURBO (`calculatrice/bin/TITURBO.8xp`). Windows seulement.
+//! La calculatrice doit faire tourner TITURBO (`calculatrice/bin/TITURBO.8xp`). Sous Linux, [`capture`] et [`virtuel`] restent a faire.
 //!
 //! ```no_run
 //! use ti_screen_turbo::{Direct, Image, Reglages, couleur};
@@ -16,7 +16,7 @@
 //!
 //! Du plus simple au plus bas :
 //! - [`Direct`] : on montre des images, il s'occupe de la cadence, de la perte, des debranchements. [`capture`] et
-//!   [`virtuel`] lui fournissent un ecran Windows.
+//!   [`virtuel`] lui fournissent un ecran du PC.
 //! - [`Evenement::Touche`] dit quelles touches de la calculatrice sont enfoncees ; [`clavier`] les transforme en clavier
 //!   et souris du PC.
 //! - [`Calculatrice`] : la liaison USB seule, sans cadence ni reprise.
@@ -28,20 +28,24 @@ mod couleurs;
 mod emulateur;
 mod direct;
 mod erreur;
-mod gpu;
-mod mouv;
 mod reglages;
 mod touches;
 mod usb;
 
-pub mod capture;
+/// Ce qui depend du systeme : memes noms et memes fonctions des deux cotes.
+#[cfg_attr(windows, path = "windows/mod.rs")]
+#[cfg_attr(target_os = "linux", path = "linux/mod.rs")]
+mod systeme;
+
 pub mod clavier;
 pub mod codec;
 #[doc(hidden)]
 pub mod hasard;
 pub mod image;
-pub mod pilote;
-pub mod virtuel;
+
+#[cfg(windows)]
+pub use systeme::pilote;
+pub use systeme::{capture, virtuel};
 
 pub use capture::Capture;
 pub use direct::{Bilan, Direct, Entree, Evenement, Mesures, Verification};

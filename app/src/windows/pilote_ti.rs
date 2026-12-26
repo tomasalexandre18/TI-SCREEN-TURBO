@@ -1,5 +1,5 @@
 //! Installe le pilote de TI seul : 13 Ko signes par TI, pris dans l'installateur officiel de TI Connect CE.
-use crate::parsec::{SANS_CONSOLE, copie_sure, elever};
+use super::parsec::{SANS_CONSOLE, copie_sure, elever};
 use crate::langue::{t, tf};
 use crate::{kit, prefs};
 use std::io::Write;

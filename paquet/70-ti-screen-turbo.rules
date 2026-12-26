@@ -1,0 +1,4 @@
+# TI-83 Premium CE / TI-84 Plus CE
+SUBSYSTEM=="usb", ATTR{idVendor}=="0451", ATTR{idProduct}=="e008", TAG+="uaccess"
+# la meme, quand TITURBO est ouvert
+SUBSYSTEM=="usb", ATTR{idVendor}=="1337", ATTR{idProduct}=="0001", TAG+="uaccess"
