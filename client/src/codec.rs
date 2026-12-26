@@ -285,7 +285,7 @@ impl Ecrivain {
         match n {
             2..=7 => self.o.extend([A_PLAGE[n - 2], c[0], c[1]]),
             _ if n % 3 == 0 => self.o.extend([A_PLAGE_P, n as u8, c[0], c[1], c[0]]),
-            _ => self.o.extend([A_PLAGE_L, 2 * n as u8 - 2, c[0], c[1]]),
+            _ => self.o.extend([A_PLAGE_L, (2 * n - 2) as u8, c[0], c[1]]),
         }
         self.cycles += aplat(n).0;
         self.curseur = p + n;

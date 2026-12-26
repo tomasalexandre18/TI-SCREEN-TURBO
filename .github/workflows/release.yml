@@ -38,7 +38,9 @@ jobs:
         with: { persist-credentials: false }
       - name: Essais
         run: |
-          for d in gestion client app; do (cd $d && cargo test --locked); done
+          for d in gestion app; do (cd $d && cargo test --locked); done
+          # certains essais du client suivent la cadence de 60 images/s
+          cd client && cargo test --locked --release
       - name: Portable et installeur
         run: python installateur/faire.py --locked
       - name: Il s'installe et répond
@@ -93,7 +95,9 @@ jobs:
       - run: paquet/preparer.sh
       - name: Essais
         run: |
-          for d in gestion client app; do (cd $d && ~/.cargo/bin/cargo test --locked); done
+          for d in gestion app; do (cd $d && ~/.cargo/bin/cargo test --locked); done
+          # certains essais du client suivent la cadence de 60 images/s
+          cd client && ~/.cargo/bin/cargo test --locked --release
       - run: paquet/deb.sh
       - run: paquet/appimage.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
