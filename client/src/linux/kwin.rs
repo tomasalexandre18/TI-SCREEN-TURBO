@@ -126,13 +126,9 @@ pub struct Flux {
 }
 
 impl Flux {
-    /// `l` x `h` pixels reels ; `echelle` 1.5 = 150 %.
+    /// `echelle` 1.5 = 150 %. `l` x `h` : taille ressentie pour KWin 6.8, pixels reels pour KWin 6.7.
     pub fn virtuel(nom: &str, l: u32, h: u32, echelle: f64) -> Result<Self, String> {
-        Self::ouvrir(|c, _, q| {
-            // KWin veut la taille ressentie
-            let (l, h) = ((l as f64 / echelle).round() as i32, (h as f64 / echelle).round() as i32);
-            Ok(c.stream_virtual_output(nom.into(), l, h, echelle, cast::Pointer::Embedded.into(), q, ()))
-        })
+        Self::ouvrir(|c, _, q| Ok(c.stream_virtual_output(nom.into(), l as i32, h as i32, echelle, cast::Pointer::Embedded.into(), q, ())))
     }
 
     pub fn ecran(choisi: impl Fn(usize, &Sortie) -> bool) -> Result<Self, String> {
