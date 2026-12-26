@@ -12,8 +12,8 @@ pub fn installer(arret: &AtomicBool, avance: impl Fn(f32)) -> Result<bool, Strin
     let s = Command::new("pkexec").args(["/bin/sh", "-c", ordre, "sh", REGLE]).stdin(Stdio::null()).status().map_err(|e| e.to_string())?;
     match s.code() {
         Some(0) => {}
-        // fenetre fermee, ou mot de passe refuse
-        Some(126 | 127) => return Ok(false),
+        // demande fermee sans repondre
+        Some(126) => return Ok(false),
         _ => return Err(t("Installation failed").into()),
     }
     let debut = Instant::now();

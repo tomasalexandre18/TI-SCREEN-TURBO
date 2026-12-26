@@ -63,12 +63,13 @@ impl ksni::Tray for Tray {
 /// A appeler une fois.
 pub fn lancer(f: impl Fn(Signal) + Send + Sync + 'static) {
     let _ = REACTION.set(Box::new(f));
-    // sans attendre : le bureau peut finir de demarrer
-    std::thread::spawn(|| {
+    // lancee avec la session, l'app peut arriver avant la barre des taches
+    std::thread::spawn(|| for _ in 0..60 {
         if let Ok(h) = Tray.spawn() {
             *POIGNEE.lock().unwrap() = Some(h);
-            rafraichir();
+            return rafraichir();
         }
+        std::thread::sleep(std::time::Duration::from_secs(1));
     });
     std::thread::spawn(|| { let _ = verrou(); });
 }
@@ -104,9 +105,21 @@ pub fn notifier(texte: &str) {
     let texte = texte.to_string();
     std::thread::spawn(move || -> zbus::Result<()> {
         let c = Connection::session()?;
-        let rien: HashMap<&str, Value> = HashMap::new();
-        c.call_method(Some("org.freedesktop.Notifications"), "/org/freedesktop/Notifications", Some("org.freedesktop.Notifications"), "Notify",
-            &("TI-SCREEN-TURBO", 0u32, "ti-screen-turbo", "TI-SCREEN-TURBO", &texte[..], Vec::<&str>::new(), rien, -1i32))?;
+        let details = HashMap::from([("desktop-entry", Value::from("ti-screen-turbo"))]);
+        let p = zbus::blocking::Proxy::new(&c, "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications")?;
+        let suites = p.receive_all_signals()?;
+        let r = c.call_method(Some("org.freedesktop.Notifications"), "/org/freedesktop/Notifications", Some("org.freedesktop.Notifications"), "Notify",
+            &("TI-SCREEN-TURBO", 0u32, "ti-screen-turbo", "TI-SCREEN-TURBO", &texte[..], vec!["default", t("Open")], details, -1i32))?;
+        let numero: u32 = r.body().deserialize()?;
+        // un clic ouvre la fenetre ; fermee, il n'y a plus rien a attendre
+        for m in suites {
+            let h = m.header();
+            match h.member().map(|n| n.as_str()) {
+                Some("ActionInvoked") if m.body().deserialize::<(u32, String)>().is_ok_and(|(n, _)| n == numero) => reagir(Signal::Ouvrir),
+                Some("NotificationClosed") if m.body().deserialize::<(u32, u32)>().is_ok_and(|(n, _)| n == numero) => break,
+                _ => {}
+            }
+        }
         Ok(())
     });
 }

@@ -127,9 +127,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     langue::choisir(&prefs.langue);
     let commun = Arc::new(Commun { prefs: Mutex::new(prefs), visible: AtomicBool::new(false), annuler: AtomicBool::new(false), virtuel: Mutex::default() });
     let (ordres, commandes) = channel();
-    // relie la fenetre a son icone, sous Linux
-    let _ = slint::set_xdg_app_id("ti-screen-turbo");
     let app = App::new()?;
+    app.set_linux(cfg!(target_os = "linux"));
+    // relie la fenetre a son icone, sous Linux ; sans effet avant la premiere fenetre
+    let _ = slint::set_xdg_app_id("ti-screen-turbo");
     {
         let p = commun.prefs.lock().unwrap();
         app.set_latence(p.priorites.latence.into());
@@ -247,6 +248,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// `--apercu DOSSIER LANGUE` : une image de chaque ecran, sans calculatrice, pour verifier la mise en page.
 fn apercus(dossier: std::path::PathBuf, langue: &str) -> Result<(), Box<dyn std::error::Error>> {
     let app = App::new()?;
+    app.set_linux(cfg!(target_os = "linux"));
     langue::choisir(langue);
     montrer_langues(&app, langue);
     let s = |n: &str, t: &str| Source { nom: n.into(), taille: t.into() };

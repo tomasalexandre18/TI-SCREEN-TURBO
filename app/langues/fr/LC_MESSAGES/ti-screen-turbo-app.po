@@ -12,6 +12,9 @@ msgstr "Un fichier est mal arrivé"
 msgid "Action needed"
 msgstr "À faire"
 
+msgid "Allow"
+msgstr "Autoriser"
+
 msgid "Automatic"
 msgstr "Automatique"
 
@@ -23,6 +26,9 @@ msgstr "Annuler"
 
 msgid "Checking…"
 msgstr "Vérification…"
+
+msgid "Close the other calculator program"
+msgstr "Ferme l'autre logiciel de calculatrice"
 
 msgid "Close TI Connect CE"
 msgstr "Ferme TI Connect CE"
@@ -174,6 +180,9 @@ msgstr "Ça n'a pas marché"
 msgid "Start"
 msgstr "Démarrer"
 
+msgid "Start at login"
+msgstr "Ouvrir au démarrage"
+
 msgid "Start when plugged in"
 msgstr "Démarrer au branchement"
 
@@ -230,6 +239,9 @@ msgstr "Mettre à jour"
 
 msgid "Update TITURBO"
 msgstr "Mettre à jour TITURBO"
+
+msgid "USB permission needed"
+msgstr "Autorisation USB requise"
 
 msgid "Version not supported yet"
 msgstr "Version pas encore gérée"

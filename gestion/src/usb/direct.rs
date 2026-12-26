@@ -7,9 +7,11 @@ use nusb::{DeviceInfo, Endpoint, ErrorKind, MaybeFuture};
 use std::time::Duration;
 
 const TI: (u16, u16) = (0x0451, 0xE008);
+#[cfg(target_os = "linux")]
+const TITURBO: (u16, u16) = (0x1337, 0x0001);
 
-fn trouver() -> Option<DeviceInfo> {
-    nusb::list_devices().wait().ok()?.find(|d| (d.vendor_id(), d.product_id()) == TI)
+fn trouver(qui: (u16, u16)) -> Option<DeviceInfo> {
+    nusb::list_devices().wait().ok()?.find(|d| (d.vendor_id(), d.product_id()) == qui)
 }
 
 /// Change a chaque branchement.
@@ -20,9 +22,13 @@ fn chemin(d: &DeviceInfo) -> String {
 /// Regarde ce qui est branche, sans rien envoyer a la calculatrice.
 #[cfg(target_os = "linux")]
 pub fn chercher() -> Branchement {
-    let Some(d) = trouver() else { return Branchement::Aucune };
-    let fichier = format!("/dev/bus/usb/{:03}/{:03}", d.busnum(), d.device_address());
-    match std::fs::OpenOptions::new().read(true).write(true).open(fichier) {
+    let ouvrir = |d: &DeviceInfo| std::fs::OpenOptions::new().read(true).write(true).open(format!("/dev/bus/usb/{:03}/{:03}", d.busnum(), d.device_address()));
+    let Some(d) = trouver(TI) else {
+        // TITURBO ouvert : rien a faire ici, sauf s'il manque le droit de lui parler
+        let refuse = trouver(TITURBO).is_some_and(|d| ouvrir(&d).is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied));
+        return if refuse { Branchement::SansPilote } else { Branchement::Aucune };
+    };
+    match ouvrir(&d) {
         Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => Branchement::SansPilote,
         // absente : le systeme finit de la preparer
         Err(_) => Branchement::Aucune,
@@ -53,7 +59,7 @@ fn rate(e: TransferError) -> Erreur {
 
 impl Pilote {
     pub fn ouvrir(voulu: &str) -> Result<Self, Erreur> {
-        let info = trouver().filter(|d| chemin(d) == voulu).ok_or(Erreur::Absente)?;
+        let info = trouver(TI).filter(|d| chemin(d) == voulu).ok_or(Erreur::Absente)?;
         let i = info.open().wait().map_err(erreur)?.detach_and_claim_interface(0).wait().map_err(erreur)?;
         let canal = |sens| {
             let d = i.descriptor()?;
@@ -99,7 +105,7 @@ fn vraie_calculatrice() {
         println!("{} variables, plus gros {} octets, {} ms", liste.len(), fichiers[1].contenu.len(), t.elapsed().as_millis());
         (infos.identifiant, liste.len(), fichiers)
     };
-    let direct = lire(Calculatrice::sur(Pilote::ouvrir(&chemin(&trouver().expect("aucune"))).unwrap()).unwrap());
+    let direct = lire(Calculatrice::sur(Pilote::ouvrir(&chemin(&trouver(TI).expect("aucune"))).unwrap()).unwrap());
     let Branchement::Prete(c) = crate::chercher() else { panic!("pas prete") };
     assert!(direct == lire(Calculatrice::ouvrir(&c).unwrap()));
 }

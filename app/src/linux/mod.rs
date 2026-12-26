@@ -1,4 +1,4 @@
-//! Tout ce que l'app demande a Linux. `windows/mod.rs` a les memes fonctions. Ecrit sans Linux sous la main : a essayer.
+//! Tout ce que l'app demande a Linux. `windows/mod.rs` a les memes fonctions.
 pub mod ecrans;
 /// Sous Windows, le pilote d'ecran virtuel. Ici, le bureau s'en charge.
 pub mod parsec;
@@ -123,8 +123,38 @@ pub fn telecharger(adresse: &str, vers: &Path) -> bool {
 /// Rien a telecharger chez TI sous Linux.
 pub fn page_ti() {}
 
-/// Wayland ne laisse pas une app se mettre devant toute seule ; ouvrir la fenetre suffit.
-pub fn premier_plan() {}
+/// Wayland ne laisse pas une app se mettre devant, ni choisir son ecran : KWin le fait pour elle.
+/// Jamais sur l'ecran virtuel, trop petit pour la fenetre.
+pub fn premier_plan() {
+    const SCRIPT: &str = r#"
+const virtuel = "Virtual-TI-SCREEN-TURBO";
+function placer(w) {
+    if (w.resourceClass != "ti-screen-turbo" || !w.normalWindow) return;
+    const autre = workspace.screens.find(s => s.name != virtuel);
+    if (autre && w.output && w.output.name == virtuel) workspace.sendClientToScreen(w, autre);
+    workspace.activeWindow = w;
+}
+workspace.windowList().forEach(placer);
+workspace.windowAdded.connect(placer);
+"#;
+    const NOM: &str = "ti-screen-turbo";
+    std::thread::spawn(|| -> zbus::Result<()> {
+        let c = zbus::blocking::Connection::session()?;
+        let k = zbus::blocking::Proxy::new(&c, "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting")?;
+        let f = prise().with_file_name("ti-screen-turbo.js");
+        std::fs::write(&f, SCRIPT).map_err(|e| zbus::Error::Failure(e.to_string()))?;
+        let _: bool = k.call("unloadScript", &(NOM,))?;
+        let n: i32 = k.call("loadScript", &(f.to_string_lossy().as_ref(), NOM))?;
+        if n >= 0 {
+            c.call_method(Some("org.kde.KWin"), format!("/Scripting/Script{n}"), Some("org.kde.kwin.Script"), "run", &())?;
+            // le temps que la fenetre arrive
+            std::thread::sleep(Duration::from_millis(1500));
+            let _: bool = k.call("unloadScript", &(NOM,))?;
+        }
+        let _ = std::fs::remove_file(f);
+        Ok(())
+    });
+}
 
 fn lanceur() -> PathBuf {
     maison("XDG_CONFIG_HOME", ".config").join("autostart/ti-screen-turbo.desktop")
@@ -140,6 +170,10 @@ pub fn mettre_au_demarrage(oui: bool) {
         let _ = std::fs::remove_file(f);
     } else if let (Ok(exe), Some(d)) = (std::env::current_exe(), f.parent()) {
         let _ = std::fs::create_dir_all(d);
-        let _ = std::fs::write(&f, format!("[Desktop Entry]\nType=Application\nName=TI-SCREEN-TURBO\nExec=\"{}\" --tray\n", exe.display()));
+        // suffixe pose par Linux quand le paquet a ete mis a jour depuis le lancement
+        let exe = exe.to_string_lossy();
+        let exe = exe.trim_end_matches(" (deleted)");
+        // `TryExec` : ne fait plus rien une fois l'app desinstallee
+        let _ = std::fs::write(&f, format!("[Desktop Entry]\nType=Application\nName=TI-SCREEN-TURBO\nIcon=ti-screen-turbo\nTryExec={exe}\nExec=\"{exe}\" --tray\n"));
     }
 }

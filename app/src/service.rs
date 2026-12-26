@@ -23,6 +23,15 @@ pub fn simuler(quoi: &str) -> bool {
     cfg!(debug_assertions) && std::env::var("TI_SIMULER").is_ok_and(|v| v == quoi)
 }
 
+/// Un autre programme tient la calculatrice.
+fn occupee() -> &'static str {
+    if cfg!(windows) { t("Close TI Connect CE") } else { t("Close the other calculator program") }
+}
+
+fn sans_droit() -> &'static str {
+    if cfg!(windows) { t("Open TITURBO, or install the TI driver") } else { t("USB permission needed") }
+}
+
 #[derive(Debug)]
 pub enum Commande {
     Installer,
@@ -169,7 +178,9 @@ impl Service {
             return;
         }
         self.controle = Instant::now() + Duration::from_millis(500);
-        let la = ti_screen_turbo::port().is_some() && !simuler("sans-ti");
+        // sans le droit de lui parler, elle ne montrerait rien : ni image, ni ecran virtuel
+        let refusee = cfg!(target_os = "linux") && ti_gestion::chercher() == Branchement::SansPilote;
+        let la = ti_screen_turbo::port().is_some() && !refusee && !simuler("sans-ti");
         if !la {
             // debranchee ou TITURBO quitte, meme si rien n'etait en train de partir : l'ecran virtuel ne doit pas rester
             self.couper();
@@ -303,7 +314,7 @@ impl Service {
                     return;
                 }
                 self.montrer(Vue::Pilote, self.sans_ti.clone());
-                self.signaler("pilote", t("Open TITURBO, or install the TI driver"));
+                self.signaler("pilote", sans_droit());
                 return;
             }
             Branchement::Prete(c) => c,
@@ -315,7 +326,7 @@ impl Service {
             if Instant::now() < self.prochain {
                 return;
             }
-            self.montrer(Vue::Verification, if self.prise { t("Close TI Connect CE").into() } else if self.refus > 1 { t("Exit the running program").into() } else { String::new() });
+            self.montrer(Vue::Verification, if self.prise { occupee().into() } else if self.refus > 1 { t("Exit the running program").into() } else { String::new() });
             match ti_gestion::Calculatrice::ouvrir(&chemin).and_then(|mut ti| kit::verifier(&mut ti)) {
                 Ok(v) => (self.connue, self.refus, self.prise) = (Some((chemin, v)), 0, false),
                 // occupee, en examen, ou a peine branchee : sans insister
@@ -326,8 +337,8 @@ impl Service {
                     }
                     self.prise = prise;
                     if self.prise {
-                        self.montrer(Vue::Verification, t("Close TI Connect CE").into());
-                        self.signaler("ti-connect", t("Close TI Connect CE"));
+                        self.montrer(Vue::Verification, occupee().into());
+                        self.signaler("ti-connect", occupee());
                         self.prochain = Instant::now() + Duration::from_secs(1);
                         return;
                     }

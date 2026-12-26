@@ -149,6 +149,8 @@ export component App inherits Window {
     in property <int> latence: 0;
     in property <int> fluidite: 10;
     in property <int> nettete: 5;
+    /// pas de pilote a installer, seulement un droit a donner
+    in property <bool> linux;
     in property <bool> avec-windows;
     in property <bool> au-branchement: true;
     in property <int> touches;
@@ -223,7 +225,7 @@ export component App inherits Window {
                     horizontal-stretch: 1;
                     Titre {
                         text: vue == Vue.attente ? @tr("Plug in the calculator")
-                            : vue == Vue.pilote ? @tr("TI driver missing")
+                            : vue == Vue.pilote ? (linux ? @tr("USB permission needed") : @tr("TI driver missing"))
                             : vue == Vue.pilote-ecran ? @tr("Virtual screen driver missing")
                             : vue == Vue.verification ? (message == "" ? @tr("Checking…") : @tr("Calculator busy"))
                             : vue == Vue.installer ? @tr("TITURBO is not installed")
@@ -243,7 +245,11 @@ export component App inherits Window {
                         spacing: 8px;
                         for e in etapes: Touche { texte: e; ecran: e == "→"; }
                     }
-                    if vue == Vue.pilote: HorizontalLayout {
+                    if vue == Vue.pilote && linux: HorizontalLayout {
+                        alignment: start;
+                        Button { text: @tr("Allow"); primary: true; clicked => { installer(); } }
+                    }
+                    if vue == Vue.pilote && !linux: HorizontalLayout {
                         alignment: start;
                         spacing: 16px;
                         Cas { question: @tr("TITURBO already installed"); reponse: @tr("Just open it"); }
@@ -281,7 +287,7 @@ export component App inherits Window {
                 VerticalLayout {
                     alignment: center;
                     horizontal-stretch: 1;
-                    Option { nom: @tr("Start with Windows"); CheckBox { accessible-label: @tr("Start with Windows"); checked: avec-windows; toggled => { changer-windows(self.checked); } } }
+                    Option { nom: linux ? @tr("Start at login") : @tr("Start with Windows"); CheckBox { accessible-label: linux ? @tr("Start at login") : @tr("Start with Windows"); checked: avec-windows; toggled => { changer-windows(self.checked); } } }
                     Option { nom: @tr("Start when plugged in"); CheckBox { accessible-label: @tr("Start when plugged in"); checked: au-branchement; toggled => { changer-branchement(self.checked); } } }
                     Option { nom: @tr("Keys"); ComboBox { accessible-label: @tr("Keys"); width: 170px; model: [@tr("None"), @tr("Shortcuts"), @tr("Mouse"), @tr("Game")]; current-index: touches; selected => { changer-touches(self.current-index); } } }
                     Option { nom: @tr("Language"); ComboBox { accessible-label: @tr("Language"); width: 170px; model: langues; current-index: langue; selected => { changer-langue(self.current-index); } } }
