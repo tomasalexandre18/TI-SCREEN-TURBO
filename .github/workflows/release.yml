@@ -28,7 +28,17 @@ jobs:
           arch=$(sed -n 's/^pkgver=//p' paquet/PKGBUILD)
           echo "tag $GITHUB_REF_NAME, app $app, Arch $arch"
           [ "$GITHUB_REF_NAME" = "v$app" ] && [ "$arch" = "$app" ]
-      - name: Fichiers de la calculatrice et licences
+
+  calculatrice:
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: TITURBO recompilé, et le même que dans l'app
+        run: calculatrice/verifier.sh
+      - name: Fichiers à publier
         run: |
           mkdir calc
           cp calculatrice/bin/TITURBO.8xp app/fichiers/clibs.8xg calc
@@ -39,6 +49,37 @@ jobs:
           path: calc/*
           if-no-files-found: error
 
+  # a part, pour ne pas attendre leur fin avant de fabriquer
+  windows-essais:
+    needs: version
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Licences à jour
+        run: python paquet/licences.py --verifier
+      - name: Essais
+        run: |
+          for d in gestion app; do (cd $d && cargo test --locked); done
+          # certains essais du client suivent la cadence de 60 images/s
+          cd client && cargo test --locked --release
+
+  linux-essais:
+    needs: version
+    runs-on: ubuntu-24.04
+    container: ubuntu:24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: paquet/preparer.sh
+      - name: Essais
+        run: |
+          for d in gestion app; do (cd $d && ~/.cargo/bin/cargo test --locked); done
+          # certains essais du client suivent la cadence de 60 images/s
+          cd client && ~/.cargo/bin/cargo test --locked --release
+
   windows:
     needs: version
     runs-on: windows-2025
@@ -46,13 +87,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - name: Essais
-        run: |
-          for d in gestion app; do (cd $d && cargo test --locked); done
-          # certains essais du client suivent la cadence de 60 images/s
-          cd client && cargo test --locked --release
-      - name: Licences à jour
-        run: python paquet/licences.py --verifier
       - name: Portable et installeur
         run: python installateur/faire.py --locked
       - name: Il s'installe et répond
@@ -105,11 +139,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - run: paquet/preparer.sh
-      - name: Essais
-        run: |
-          for d in gestion app; do (cd $d && ~/.cargo/bin/cargo test --locked); done
-          # certains essais du client suivent la cadence de 60 images/s
-          cd client && ~/.cargo/bin/cargo test --locked --release
       - run: paquet/deb.sh
       - run: paquet/appimage.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -140,7 +169,7 @@ jobs:
 
   # seulement si tout le reste a réussi
   publier:
-    needs: [version, windows, arch, linux-essai]
+    needs: [calculatrice, windows, windows-essais, arch, linux-essai, linux-essais]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

@@ -18,5 +18,5 @@ Pousser un tag `vX.Y.Z` sur GitHub fabrique tout et crée la version (`.github/w
 
 Linux : il faut KDE Plasma en Wayland.
 
-- `calculatrice/bin/TITURBO.8xp` est pris tel quel dans le dépôt : le recompiler et l'enregistrer avant le tag.
+- L'app embarque `calculatrice/bin/TITURBO.8xp` : le recompiler et l'enregistrer avant le tag, avec la CE v13.0. La CI le recompile (`calculatrice/verifier.sh`) et refuse de publier s'il ne vient pas du code.
 - `preparer.sh` installe de quoi compiler, `deb.sh` et `appimage.sh` fabriquent dans `sortie/`.
