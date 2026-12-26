@@ -137,6 +137,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let [a, dossier] = &args[..] && a == pilote_ti::ORDRE {
         std::process::exit(pilote_ti::administrateur(dossier.as_ref()));
     }
+    // pour l'installateur, avant de remplacer ou d'enlever les fichiers
+    if args == ["--quitter"] {
+        tray::renvoyer();
+        return Ok(());
+    }
     let _seule = unsafe { CreateMutexW(None, false, w!("TI-SCREEN-TURBO")) };
     if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
         tray::reveiller();

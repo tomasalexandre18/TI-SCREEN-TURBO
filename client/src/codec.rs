@@ -1004,7 +1004,7 @@ mod tests {
 
     #[test]
     fn session_lisible() {
-        for bilan in ["", "12 min, 59 images/s", &"é".repeat(40)] {
+        for bilan in ["", "12 min 05, 59 fps", &"é".repeat(40)] {
             let mut e = Ecran::new();
             e.lire(&ouvrir_session(true, true));
             assert_eq!(e.session(), (1, 3, String::new()));
@@ -1077,4 +1077,26 @@ mod tests {
             assert!(part[4] > PIXELS, "recopies inutilisees pour {dx},{dy} : {part:?}");
         }
     }
+}
+
+/// Le temps de codage d'images chargees qui defilent, pour comparer des options de compilation.
+#[test]
+#[ignore]
+fn cout() {
+    let images: Vec<_> = (0..120).map(|n| crate::Image::dessiner(|x, y| {
+        let (u, v) = (x + n * 5, y + n * 3);
+        (((u / 5 * 7 + v / 9 * 3) % 32) << 11 | ((u / 7 * 5 + v / 4 * 11) % 64) << 5 | (u * v / 97) % 32) as u16
+    })).collect();
+    let mut k = Codeur::new(Some(60.), 5);
+    let mut avant = images[0].colonnes().to_vec();
+    let mut t = vec![];
+    for _ in 0..4 {
+        for im in &images[1..] {
+            let d = std::time::Instant::now();
+            avant = k.image(&avant, im.colonnes()).image;
+            t.push(d.elapsed());
+        }
+    }
+    t.sort();
+    println!("codage : {:?} au milieu, {:?} a 95 %", t[t.len() / 2], t[t.len() * 95 / 100]);
 }

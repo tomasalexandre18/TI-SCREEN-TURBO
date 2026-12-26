@@ -5,6 +5,7 @@ use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::RemoteDesktop::*;
+use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, PCWSTR, w};
@@ -51,6 +52,19 @@ pub fn reveiller() -> bool {
         GetWindowThreadProcessId(h, Some(&mut p));
         let _ = AllowSetForegroundWindow(p);
         PostMessageW(Some(h), MONTRER, WPARAM(0), LPARAM(0)).is_ok()
+    }
+}
+
+/// Demande a l'app deja lancee de quitter, comme quand Windows se ferme, et attend qu'elle ait fini.
+pub fn renvoyer() {
+    unsafe {
+        let Ok(h) = FindWindowW(CLASSE, None) else { return };
+        let mut p = 0;
+        GetWindowThreadProcessId(h, Some(&mut p));
+        let Ok(processus) = OpenProcess(PROCESS_SYNCHRONIZE, false, p) else { return };
+        let _ = PostMessageW(Some(h), WM_ENDSESSION, WPARAM(1), LPARAM(0));
+        WaitForSingleObject(processus, 15_000);
+        let _ = CloseHandle(processus);
     }
 }
 

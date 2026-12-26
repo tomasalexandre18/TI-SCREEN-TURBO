@@ -89,7 +89,7 @@ uint16_t  bString[sizeof(str)/sizeof(uint16_t) - 1]; \
 
 get_string_descriptor(langids,      u"\u0409");    // anglais : la langue que Windows demande
 get_string_descriptor(product,      u"TI-SCREEN");
-get_string_descriptor(manufacturer, u"Alexandre TOMAS");
+get_string_descriptor(manufacturer, u"TI-SCREEN-TURBO");
 
 // ---- WINUSB SANS PILOTE A INSTALLER (Microsoft OS Descriptors 1.0) ----
 // Windows demande la chaine 0xEE, puis avec DEMANDE_MS le pilote voulu (4) et ses reglages (5).

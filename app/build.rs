@@ -12,6 +12,8 @@ fn main() {
         writeln!(l, "({c:?}, include_str!({f:?})),").unwrap();
     }
     std::fs::write(std::path::Path::new(&std::env::var("OUT_DIR").unwrap()).join("langues.rs"), l + "];").unwrap();
+    winresource::WindowsResource::new().set_icon("../installateur/icone.ico").set("ProductName", "TI-SCREEN-TURBO").set("LegalCopyright", "").compile().unwrap();
+    println!("cargo:rerun-if-changed=../installateur/icone.ico");
     let c = slint_build::CompilerConfiguration::new()
         .with_style("fluent".into())
         .with_bundled_translations("langues")
