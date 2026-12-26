@@ -4678,6 +4678,7 @@ dependencies = [
  "ksni",
  "libc",
  "mimalloc",
+ "serde_json",
  "sha2",
  "slint",
  "slint-build",

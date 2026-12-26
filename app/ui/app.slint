@@ -1,7 +1,7 @@
 import { Button, CheckBox, ComboBox, Palette, ProgressIndicator, ScrollView, Slider } from "std-widgets.slint";
 
 export enum Vue { attente, pilote, pilote-ecran, installation-ecran, verification, installer, mettre-a-jour, ancienne, remplacer, installation, echec, non-gere, prete, direct, arretee, verrouille }
-export enum Page { accueil, source, reglages, apropos }
+export enum Page { accueil, source, reglages, apropos, maj }
 
 export struct Source { nom: string, taille: string }
 export struct Attribution { nom: string, auteur: string, licence: string, note: string, adresse: string }
@@ -158,6 +158,14 @@ export component App inherits Window {
     in property <[string]> langues;
     in property <int> langue;
     in property <string> version;
+    /// une version plus recente, ou vide
+    in property <string> maj;
+    in property <string> maj-erreur;
+    in property <float> progression-maj;
+    in property <bool> maj-possible;
+    /// `pacman` ou `apt` s'en charge
+    in property <bool> maj-par-paquet;
+    in property <bool> mises-a-jour: true;
     in property <[Attribution]> attributions;
     property <int> choisie;
     /// d'ou l'on vient quand on ouvre « A propos »
@@ -177,6 +185,10 @@ export component App inherits Window {
     callback changer-langue(int);
     callback quitter();
     callback ouvrir-lien(string);
+    callback mettre-a-jour();
+    callback annuler-maj();
+    callback ouvrir-version();
+    callback changer-mises-a-jour(bool);
     callback ouvrir-code();
     callback ouvrir-licences();
 
@@ -297,8 +309,21 @@ export component App inherits Window {
                     horizontal-stretch: 1;
                     Option { nom: linux ? @tr("Start at login") : @tr("Start with Windows"); CheckBox { accessible-label: linux ? @tr("Start at login") : @tr("Start with Windows"); checked: avec-windows; toggled => { changer-windows(self.checked); } } }
                     Option { nom: @tr("Start when plugged in"); CheckBox { accessible-label: @tr("Start when plugged in"); checked: au-branchement; toggled => { changer-branchement(self.checked); } } }
+                    if maj-possible: Option { nom: @tr("Check for updates"); CheckBox { accessible-label: @tr("Check for updates"); checked: mises-a-jour; toggled => { changer-mises-a-jour(self.checked); } } }
                     Option { nom: @tr("Keys"); ComboBox { accessible-label: @tr("Keys"); width: 170px; model: [@tr("None"), @tr("Shortcuts"), @tr("Mouse"), @tr("Game")]; current-index: touches; selected => { changer-touches(self.current-index); } } }
                     Option { nom: @tr("Language"); ComboBox { accessible-label: @tr("Language"); width: 170px; model: langues; current-index: langue; selected => { changer-langue(self.current-index); } } }
+                }
+            }
+
+            if page == Page.maj: HorizontalLayout {
+                padding: 40px;
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 20px;
+                    horizontal-stretch: 1;
+                    Titre { text: maj-erreur == "" ? @tr("Installing version {}…", maj) : @tr("Something went wrong"); }
+                    if maj-erreur == "": ProgressIndicator { progress: progression-maj; }
+                    if maj-erreur != "": Text { text: maj-erreur; wrap: word-wrap; }
                 }
             }
 
@@ -351,8 +376,16 @@ export component App inherits Window {
                 spacing: 12px;
                 if page == Page.accueil && vue != Vue.installation && vue != Vue.installation-ecran: Button { text: @tr("Settings"); clicked => { root.page = Page.reglages; } }
                 if page == Page.reglages: Button { text: @tr("Quit"); clicked => { quitter(); } }
-                if page != Page.apropos: Button { text: @tr("About"); clicked => { root.retour = root.page; root.page = Page.apropos; } }
+                if page != Page.apropos && page != Page.maj: Button { text: @tr("About"); clicked => { root.retour = root.page; root.page = Page.apropos; } }
                 Rectangle { horizontal-stretch: 1; }
+                if page == Page.accueil && maj != "" && vue != Vue.direct && vue != Vue.installation && vue != Vue.installation-ecran: Button {
+                    text: @tr("Version {} available", maj);
+                    clicked => { if !maj-par-paquet { root.page = Page.maj; } mettre-a-jour(); }
+                }
+                if page == Page.maj && maj-erreur == "": Button { text: @tr("Cancel"); enabled: progression-maj < 1; clicked => { annuler-maj(); root.page = Page.accueil; } }
+                if page == Page.maj && maj-erreur != "": Button { text: @tr("Back"); clicked => { root.page = Page.accueil; } }
+                if page == Page.maj && maj-erreur != "": Button { text: @tr("Download"); clicked => { ouvrir-version(); } }
+                if page == Page.maj && maj-erreur != "": Button { text: @tr("Retry"); primary: true; clicked => { mettre-a-jour(); } }
                 if page == Page.apropos: Button { text: @tr("Back"); primary: true; clicked => { root.page = root.retour; } }
                 if page == Page.accueil && vue == Vue.direct: Text { text: @tr("{} fps", cadence); vertical-alignment: center; }
                 if page == Page.accueil && vue == Vue.direct: Button { text: @tr("Stop"); clicked => { arreter(); } }

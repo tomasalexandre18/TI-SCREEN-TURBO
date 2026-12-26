@@ -10,7 +10,9 @@ use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use crate::maj::Sorte;
+use std::os::unix::process::CommandExt;
+use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
 fn prise() -> PathBuf {
@@ -38,6 +40,37 @@ fn se_presenter() {
         Path::new(&d).join("ti-screen-turbo.png").display(), exe.display()));
 }
 
+pub const RELANCE: &str = "--relance";
+
+pub fn curl() -> Command {
+    Command::new("curl")
+}
+
+pub fn sorte() -> Sorte {
+    match programme() {
+        Some(p) if std::env::var_os("APPIMAGE").is_some() => Sorte::Fichier(p),
+        _ => Sorte::Paquet,
+    }
+}
+
+/// Un programme qui nous survit. Il ne doit heriter ni de nos signaux bloques, ni de nos fichiers ouverts : ils
+/// garderaient en vie le processus qui porte l'AppImage.
+pub fn lancer_a_part(programme: &Path, args: &[&str]) -> std::io::Result<Child> {
+    let mut c = Command::new(programme);
+    c.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0);
+    unsafe {
+        c.pre_exec(|| {
+            let mut s: libc::sigset_t = std::mem::zeroed();
+            libc::sigemptyset(&mut s);
+            libc::sigprocmask(libc::SIG_SETMASK, &s, std::ptr::null_mut());
+            // fermes au moment de lancer ; un noyau trop ancien refuse, sans gravite
+            libc::syscall(libc::SYS_close_range, 3, libc::c_uint::MAX, libc::CLOSE_RANGE_CLOEXEC);
+            Ok(())
+        });
+    }
+    c.spawn()
+}
+
 /// Garde la place de l'app : une seule a la fois.
 pub struct Seule;
 
@@ -49,7 +82,9 @@ impl Drop for Seule {
 
 /// Les ordres qui ne sont pas l'app elle-meme. `None` : c'est fait, il faut sortir.
 pub fn commencer(args: &[String]) -> Option<Seule> {
-    let quitter = args == ["--quitter"];
+    // une mise a jour vient de nous lancer : l'ancienne app s'en va d'abord
+    let relance = args == [RELANCE];
+    let quitter = relance || args == ["--quitter"];
     // une app deja lancee ecoute ; sinon, la prise d'une app tuee ne repond pas
     if let Ok(mut p) = UnixStream::connect(prise()) {
         let _ = p.write_all(if quitter { b"q" } else { b"o" });
@@ -58,9 +93,13 @@ pub fn commencer(args: &[String]) -> Option<Seule> {
             let _ = p.set_read_timeout(Some(Duration::from_secs(15)));
             let _ = p.read(&mut [0]);
         }
-        return None;
+        if !relance {
+            return None;
+        }
     }
-    if quitter {
+    if relance {
+        crate::maj::nettoyer();
+    } else if quitter {
         return None;
     }
     fin_de_session();
@@ -147,7 +186,7 @@ pub fn page_ti() {}
 
 /// Une page web ou un fichier, dans le programme habituel.
 pub fn ouvrir(cible: &str) {
-    if let Ok(mut c) = Command::new("xdg-open").arg(cible).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() {
+    if let Ok(mut c) = lancer_a_part("xdg-open".as_ref(), &[cible]) {
         std::thread::spawn(move || c.wait());
     }
 }

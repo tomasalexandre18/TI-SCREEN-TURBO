@@ -1,11 +1,10 @@
 //! Installe le pilote de TI seul : 13 Ko signes par TI, pris dans l'installateur officiel de TI Connect CE.
-use super::parsec::{SANS_CONSOLE, copie_sure, elever};
+use super::outil;
+use super::parsec::{copie_sure, elever};
 use crate::langue::{t, tf};
 use crate::{kit, prefs};
 use std::io::Write;
-use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use ti_gestion::Branchement;
@@ -21,13 +20,6 @@ const FICHIERS: [(&str, &str); 2] = [
     (INF, "9f4e9ff8588d3b075b9de5c1d5f6ef85577b0dbcdf24a2ce45fbd2af120833d4"),
     ("tiehdusb_winusb.cat", "2bef22071a7f35844431bd3baed83a8332dc4648f6c501093fab4a6a7fe9f200"),
 ];
-
-/// Un outil de Windows, sans console.
-fn outil(nom: &str) -> Command {
-    let mut c = Command::new(Path::new(&std::env::var_os("SystemRoot").unwrap_or_default()).join("System32").join(nom));
-    c.creation_flags(SANS_CONSOLE).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    c
-}
 
 fn bons(dossier: &Path) -> bool {
     FICHIERS.iter().all(|(n, e)| std::fs::read(dossier.join(n)).is_ok_and(|d| kit::sha256(&d) == *e))

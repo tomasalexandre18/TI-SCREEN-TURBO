@@ -20,3 +20,12 @@ Linux : il faut KDE Plasma en Wayland.
 
 - L'app embarque TITURBO, qui n'est pas dans le dépôt : `calculatrice/fabriquer.sh` le fabrique dans `calculatrice/bin`, à faire avant de compiler l'app. La CI le fait toute seule.
 - `preparer.sh` installe de quoi compiler, `deb.sh` et `appimage.sh` fabriquent dans `sortie/`.
+
+## Mises à jour
+
+L'app cherche une version plus récente au démarrage, puis une fois par jour, et ne fait rien sans un clic. Setup, Portable et AppImage se remplacent ; Arch et `.deb` ouvrent la page de la release.
+
+- Le dépôt doit être public.
+- Ne pas changer la fin des noms : `-Setup.exe`, `-Portable.exe`, `-x86_64.AppImage`.
+- Activer les releases immuables dans les réglages du dépôt GitHub.
+- Essai : compiler avec `TI_MAJ_ESSAI=http://127.0.0.1:PORT`, qui répond à `/latest` comme GitHub.

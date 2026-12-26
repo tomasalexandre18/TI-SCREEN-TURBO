@@ -12,7 +12,7 @@ version = re.search(r'^version = "(.+)"', (app / 'Cargo.toml').read_text(encodin
 options = ['-Ctarget-cpu=x86-64-v2', '-Ctarget-feature=+crt-static', '-Clink-arg=/PDBALTPATH:%_PDB%']
 # le dernier qui correspond gagne : du plus large au plus precis
 options += [f'--remap-path-prefix={a}={b}' for a, b in ((maison, 'pc'), (maison / '.cargo', 'cargo'), (ici.parent, 'src'))]
-env = os.environ | {'CARGO_ENCODED_RUSTFLAGS': '\x1f'.join(options)}
+env = os.environ | {'CARGO_ENCODED_RUSTFLAGS': '\x1f'.join(options), 'TI_DISTRIBUEE': '1'}
 subprocess.run(['cargo', 'build', '--release', '--target', CIBLE, *sys.argv[1:]], cwd=app, env=env, check=True)
 
 exe = app / 'target' / CIBLE / 'release' / 'TI-SCREEN-TURBO.exe'

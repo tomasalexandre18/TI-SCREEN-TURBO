@@ -3,6 +3,7 @@
 mod apropos;
 mod kit;
 mod langue;
+mod maj;
 mod prefs;
 mod service;
 #[cfg_attr(windows, path = "windows/mod.rs")]
@@ -50,6 +51,12 @@ fn recevoir(app: &App, n: Nouvelle) {
         }
         Nouvelle::Progression(p) => app.set_progression(p),
         Nouvelle::Cadence(c) => app.set_cadence(c),
+        Nouvelle::MiseAJour(v) => app.set_maj(v.into()),
+        Nouvelle::MajProgression(p) => {
+            app.set_maj_erreur("".into());
+            app.set_progression_maj(p);
+        }
+        Nouvelle::MajErreur(e) => app.set_maj_erreur(e.into()),
         Nouvelle::Apercu(derniere) => {
             // 60 par seconde au plus ; d'ici la, une image plus recente prend la place
             thread_local!(static MONTREE: Cell<Option<Instant>> = const { Cell::new(None) });
@@ -112,6 +119,7 @@ fn ouvrir(app: &App, commun: &Commun) {
 /// Ferme l'USB et l'ecran virtuel, puis l'app. Bloque jusque-la.
 fn quitter(commun: &Commun, ordres: &Sender<Commande>, fil: &Mutex<Option<std::thread::JoinHandle<()>>>) {
     commun.annuler.store(true, Ordering::Relaxed);
+    maj::ANNULER.store(true, Ordering::Relaxed);
     let _ = ordres.send(Commande::Quitter);
     if let Some(f) = fil.lock().unwrap().take() {
         let _ = f.join();
@@ -128,7 +136,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let Some(_seule) = systeme::commencer(&args) else { return Ok(()) };
     let prefs = Prefs::lire();
     langue::choisir(&prefs.langue);
-    let commun = Arc::new(Commun { prefs: Mutex::new(prefs), visible: AtomicBool::new(false), annuler: AtomicBool::new(false), virtuel: Mutex::default() });
+    let commun = Arc::new(Commun { prefs: Mutex::new(prefs), visible: AtomicBool::new(false), annuler: AtomicBool::new(false), direct: AtomicBool::new(false), virtuel: Mutex::default() });
     let (ordres, commandes) = channel();
     let app = App::new()?;
     app.set_linux(cfg!(target_os = "linux"));
@@ -144,10 +152,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         app.set_touches(p.touches as i32);
         montrer_langues(&app, &p.langue);
         app.set_avec_windows(systeme::au_demarrage());
+        app.set_maj_possible(maj::DISTRIBUEE);
+        app.set_maj_par_paquet(matches!(systeme::sorte(), maj::Sorte::Paquet));
+        app.set_mises_a_jour(p.mises_a_jour);
     }
 
     let faible = app.as_weak();
     let dire = Arc::new(move |n| { let _ = faible.upgrade_in_event_loop(move |a| recevoir(&a, n)); });
+    maj::surveiller(commun.clone(), dire.clone());
+    let d = dire.clone();
+    app.on_mettre_a_jour(move || maj::installer(d.clone()));
+    app.on_annuler_maj(|| maj::ANNULER.store(true, Ordering::Relaxed));
+    app.on_ouvrir_version(maj::ouvrir_page);
     let service = Service::new(commun.clone(), dire);
     let fil = Arc::new(Mutex::new(Some(std::thread::spawn(move || service.tourner(commandes)))));
 
@@ -201,6 +217,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         app.on_changer_branchement(move |oui| {
             a.unwrap().set_au_branchement(oui);
             ch(&|p| p.au_branchement = oui, None);
+        });
+        let (a, ch) = (app.as_weak(), changer.clone());
+        app.on_changer_mises_a_jour(move |oui| {
+            let a = a.unwrap();
+            a.set_mises_a_jour(oui);
+            if !oui {
+                a.set_maj("".into());
+            }
+            ch(&|p| p.mises_a_jour = oui, None);
         });
         let a = app.as_weak();
         app.on_changer_windows(move |oui| {
@@ -256,6 +281,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 fn apercus(dossier: std::path::PathBuf, langue: &str) -> Result<(), Box<dyn std::error::Error>> {
     let app = App::new()?;
     app.set_linux(cfg!(target_os = "linux"));
+    app.set_maj_possible(true);
+    app.set_maj("0.2.0".into());
+    app.set_progression_maj(0.4);
     langue::choisir(langue);
     montrer_langues(&app, langue);
     let s = |n: &str, t: &str| Source { nom: n.into(), taille: t.into() };
@@ -264,7 +292,7 @@ fn apercus(dossier: std::path::PathBuf, langue: &str) -> Result<(), Box<dyn std:
     recevoir(&app, Nouvelle::Apercu(Arc::new(Mutex::new(Some(Image::dessiner(|x, y| ti_screen_turbo::couleur((x * 255 / 319) as u8, (y * 255 / 239) as u8, 140)))))));
     // le cas le plus long
     let etapes = vec!["2nde", "0", "→", "Asm(", "→", "prgm", "TITURBO", "entrer"];
-    let mut vues: Vec<(&str, Page, Vue, &str)> = vec![("source", Page::Source, Vue::Direct, ""), ("reglages", Page::Reglages, Vue::Direct, ""), ("apropos", Page::Apropos, Vue::Direct, "")];
+    let mut vues: Vec<(&str, Page, Vue, &str)> = vec![("source", Page::Source, Vue::Direct, ""), ("reglages", Page::Reglages, Vue::Direct, ""), ("apropos", Page::Apropos, Vue::Direct, ""), ("maj", Page::Maj, Vue::Attente, "")];
     for (n, v, m) in [("attente", Vue::Attente, ""), ("pilote", Vue::Pilote, ""), ("pilote-manuel", Vue::Pilote, "Download failed"), ("pilote-ecran", Vue::PiloteEcran, ""), ("installation-ecran", Vue::InstallationEcran, ""), ("occupee", Vue::Verification, "Close TI Connect CE"), ("installer", Vue::Installer, ""), ("remplacer", Vue::Remplacer, "arTIfiCE is installed under this name"),
         ("installation", Vue::Installation, ""), ("echec", Vue::Echec, "The calculator was unplugged"), ("prete", Vue::Prete, ""), ("direct", Vue::Direct, ""), ("arretee", Vue::Arretee, "")] {
         vues.push((n, Page::Accueil, v, m));

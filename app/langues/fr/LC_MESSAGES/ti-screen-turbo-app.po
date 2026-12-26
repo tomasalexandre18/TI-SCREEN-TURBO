@@ -290,3 +290,15 @@ msgstr "Code source"
 
 msgid "Website"
 msgstr "Site"
+
+msgid "Check for updates"
+msgstr "Chercher les mises à jour"
+
+msgid "Installing version {}…"
+msgstr "Installation de la version {}…"
+
+msgid "The app could not be replaced ({})"
+msgstr "L'app n'a pas pu être remplacée ({})"
+
+msgid "Version {} available"
+msgstr "Version {} disponible"

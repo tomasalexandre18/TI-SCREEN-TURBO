@@ -14,6 +14,7 @@ _racine="$startdir/.."
 build() {
   cd "$_racine/app"
   export CARGO_TARGET_DIR="$srcdir/target"
+  export TI_DISTRIBUEE=1
   RUSTFLAGS="-Ctarget-cpu=x86-64-v2 --remap-path-prefix=$HOME=home" cargo build --release --locked
 }
 

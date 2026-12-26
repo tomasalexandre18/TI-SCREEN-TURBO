@@ -53,6 +53,10 @@ pub enum Nouvelle {
     Vue(Vue, String, Vec<&'static str>),
     Progression(f32),
     Cadence(i32),
+    /// une version plus recente de l'app, ou vide
+    MiseAJour(String),
+    MajProgression(f32),
+    MajErreur(String),
     /// la derniere image a montrer : la fenetre la prend quand elle est prete, sans file d'attente
     Apercu(Arc<Mutex<Option<Image>>>),
 }
@@ -62,6 +66,8 @@ pub struct Commun {
     pub prefs: Mutex<Prefs>,
     pub visible: AtomicBool,
     pub annuler: AtomicBool,
+    /// l'image est sur la calculatrice
+    pub direct: AtomicBool,
     /// nom de l'ecran virtuel en service
     pub virtuel: Mutex<String>,
 }
@@ -459,6 +465,7 @@ impl Service {
             return;
         }
         self.montre = neuf;
+        self.commun.direct.store(v == Vue::Direct, Ordering::Relaxed);
         let message = self.montre.as_ref().unwrap().1.clone();
         noter(&format!("{v:?} {message}"));
         let (icone, texte) = match v {

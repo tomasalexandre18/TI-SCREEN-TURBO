@@ -46,6 +46,8 @@ Name: "{userprograms}\{#App}"; Filename: "{app}\{#Exe}"
 
 [Run]
 Filename: "{app}\{#Exe}"; Description: "{cm:LaunchProgram,{#App}}"; Flags: nowait postinstall skipifsilent
+; apres une mise a jour demandee dans l'app
+Filename: "{app}\{#Exe}"; Flags: nowait; Check: Relance
 
 [Registry]
 ; cree par l'app ("Ouvrir avec Windows"), enleve ici
@@ -70,6 +72,11 @@ begin
   Fermer;
 end;
 
+
+function Relance: Boolean;
+begin
+  Result := ExpandConstant('{param:RELANCE|0}') = '1';
+end;
 
 procedure CurUninstallStepChanged(Etape: TUninstallStep);
 begin

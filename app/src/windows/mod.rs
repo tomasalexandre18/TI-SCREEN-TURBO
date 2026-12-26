@@ -4,7 +4,10 @@ pub mod parsec;
 pub mod pilote_ti;
 pub mod tray;
 
+use crate::maj::Sorte;
+use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
 use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HANDLE};
 use windows::Win32::Globalization::GetUserDefaultLocaleName;
 use windows::Win32::Security::Cryptography::{BCRYPT_SHA256_ALG_HANDLE, BCryptHash};
@@ -16,6 +19,32 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, SW_SHOWNORMAL, SetForegroundWindow};
 use windows::core::{HSTRING, w};
 
+pub const RELANCE: &str = "--relance";
+
+/// Un outil de Windows, sans console.
+pub fn outil(nom: &str) -> Command {
+    let mut c = Command::new(Path::new(&std::env::var_os("SystemRoot").unwrap_or_default()).join("System32").join(nom));
+    c.creation_flags(parsec::SANS_CONSOLE).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    c
+}
+
+pub fn curl() -> Command {
+    outil("curl.exe")
+}
+
+/// L'installateur laisse de quoi desinstaller a cote de l'app ; la version portable est seule.
+pub fn sorte() -> Sorte {
+    match std::env::current_exe() {
+        Ok(e) if e.with_file_name("unins000.exe").exists() => Sorte::Installateur,
+        Ok(e) => Sorte::Fichier(e),
+        Err(_) => Sorte::Paquet,
+    }
+}
+
+pub fn lancer_a_part(programme: &Path, args: &[&str]) -> std::io::Result<Child> {
+    Command::new(programme).args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()
+}
+
 /// Garde la place de l'app : une seule a la fois.
 pub struct Seule(#[allow(dead_code)] HANDLE);
 
@@ -24,6 +53,11 @@ pub fn commencer(args: &[String]) -> Option<Seule> {
     match args {
         [a, fichier] if a == parsec::ORDRE => std::process::exit(parsec::administrateur(fichier.as_ref())),
         [a, dossier] if a == pilote_ti::ORDRE => std::process::exit(pilote_ti::administrateur(dossier.as_ref())),
+        // une mise a jour vient de nous lancer : l'ancienne app s'en va d'abord
+        [a] if a == RELANCE => {
+            tray::renvoyer();
+            crate::maj::nettoyer();
+        }
         // pour l'installateur, avant de remplacer ou d'enlever les fichiers
         [a] if a == "--quitter" => {
             tray::renvoyer();

@@ -8,6 +8,7 @@
 | `src/service.rs` | surveille, vérifie, installe, affiche ; tourne fenêtre fermée |
 | `src/kit.rs` | ce qui doit être sur la calculatrice ; télécharge arTIfiCE 2.1 et contrôle son empreinte |
 | `src/apropos.rs` | page « À propos » ; `fichiers/licences.txt` est fait par `../paquet/licences.py` |
+| `src/maj.rs` | mises à jour de l'app, depuis les releases GitHub ; seulement dans les versions distribuées (`TI_DISTRIBUEE`) |
 | `src/tray.rs` | icône, menu, notifications, verrouillage du PC |
 | `src/prefs.rs` | réglages (`%LOCALAPPDATA%\TI-SCREEN-TURBO`), démarrage avec Windows |
 
